@@ -1,0 +1,577 @@
+/* ============================================================
+   ЭКЗАМЕН-ТРЕНАЖЁР · css/editor.css
+   ------------------------------------------------------------
+   Файл 24/30. Седьмой CSS, только index.html:
+   base → layout → components → start → quiz → results → editor
+   Контракт разметки #screen-editor (прямые дети экрана:
+   .screen-head, .ed-panel, .ed-toolbar, .elist — своих
+   keyframe-анимаций на них нет, вход задаёт layout.css):
+   <div class="screen-head">
+     <div class="screen-head-main">
+       <span class="overline">Редактор банка</span>
+       <h2 class="screen-title">Вопросы предмета</h2>
+       <p class="screen-sub">…</p>
+     </div>
+     <div class="screen-actions">
+       <button id="ed-back" class="btn ghost">…На главную</button>
+     </div>
+   </div>
+   <div class="panel ed-panel">
+     <div class="ed-subjrow">
+       <span id="ed-dot" class="ed-dot"></span>
+       <select id="ed-subj" class="ed-subj"></select>
+       <button id="ed-settings" class="btn ghost small">…</button>
+       <button id="ed-new-subj" class="btn ghost small">…</button>
+       <span class="spacer"></span>
+       <button id="ed-reset" class="btn ghost small">…</button>
+       <button id="ed-del-subj" class="btn ghost small ed-danger">…</button>
+     </div>
+     <hr class="divider">
+     <div class="ed-actions">
+       <button id="ed-add" class="btn primary">…Добавить вопрос</button>
+       <button id="ed-import" class="btn ghost">…Импорт JSON</button>
+       <button id="ed-export" class="btn ghost">…Экспорт JSON</button>
+       <input id="ed-file" class="hidden" type="file" accept=".json,application/json">
+     </div>
+   </div>
+   <div class="ed-toolbar">
+     <div class="ed-toolrow">
+       <div class="ed-search-wrap">
+         <span class="i" data-ic="search"></span>
+         <input id="ed-search" type="search" maxlength="200" placeholder="…">
+       </div>
+       <select id="ed-sort" class="ed-sort">
+         <option value="num">По номеру ↑</option>
+         <option value="numdesc">По номеру ↓</option>
+         <option value="text">По алфавиту</option>
+       </select>
+     </div>
+     <div class="ed-toolrow ed-toolrow-sub">
+       <div id="ed-filters" class="ed-filters"></div>
+       <button id="ed-sel-all" class="btn ghost small">Выбрать все</button>
+       <span id="ed-count" class="ed-count"></span>
+     </div>
+     <div id="ed-bulk" class="ed-bulk">
+       <div class="ed-bulk-in">
+         <span id="ed-bulk-n" class="ed-bulk-n"></span>
+         <button id="ed-sel-none" class="btn ghost small">Снять</button>
+         <span class="spacer"></span>
+         <button id="ed-bulk-del" class="btn dangerbtn small">Удалить</button>
+       </div>
+     </div>
+   </div>
+   <div id="elist" class="elist"></div>
+   ВАЖНО:
+   · editor.js пересоздаёт innerHTML #elist при каждом нажатии
+     в поиске — на .eq НЕ должно быть входных keyframe-анимаций,
+     иначе список мигает на каждый символ;
+   · #ed-bulk лежит ВНУТРИ липкой панели: массовые действия
+     доступны на любой глубине списка и не спорят с тостами;
+   · вертикальные паддинги .eq-inner только в открытом виде —
+     иначе строка не схлопнется в grid-template-rows: 0fr;
+   · просмотр вопроса (.rv-meta, .ro, .ro-ic, .ro-t, .ro-tags,
+     .t-ok) уже описан в results.css и подключён раньше.
+   ============================================================ */
+
+/* ============================================================
+   ПАНЕЛЬ ПРЕДМЕТА
+   ============================================================ */
+.ed-panel { padding: 18px 20px; }
+.ed-subjrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ed-dot {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--sc, var(--cyan));
+  box-shadow: 0 0 12px var(--sc, var(--cyan));
+}
+.ed-subj {
+  flex: 1 1 260px;
+  min-width: 0;
+  font-weight: 600;
+}
+.ed-panel .divider { margin: 16px 0; }
+.ed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Опасное действие в стеклянной кнопке — только в редакторе */
+.btn.ed-danger {
+  color: #ffb3c0;
+  border-color: rgba(255, 77, 109, .3);
+}
+.btn.ed-danger:hover:not(:disabled) {
+  color: #ffd7de;
+  border-color: rgba(255, 77, 109, .6);
+  background: rgba(255, 77, 109, .14);
+}
+
+/* ============================================================
+   ЛИПКАЯ ПАНЕЛЬ ИНСТРУМЕНТОВ
+   ============================================================ */
+.ed-toolbar {
+  position: sticky;
+  top: calc(var(--topbar-h) + 8px);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 15px;
+  border-radius: var(--r2);
+  border: 1px solid var(--glass-brd-2);
+  background: linear-gradient(165deg, rgba(20, 26, 56, .93), rgba(10, 14, 34, .93));
+  backdrop-filter: blur(var(--blur));
+  -webkit-backdrop-filter: blur(var(--blur));
+  box-shadow: var(--shadow-1);
+}
+.ed-toolrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ---------- Поиск ---------- */
+.ed-search-wrap {
+  position: relative;
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.ed-search-wrap .i {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-faint);
+  pointer-events: none;
+}
+.ed-search-wrap .ic { width: 17px; height: 17px; }
+#ed-search { padding-left: 40px; }
+#ed-search::-webkit-search-cancel-button {
+  filter: invert(1) opacity(.55);
+  cursor: pointer;
+}
+.ed-sort { flex: 0 0 auto; width: 168px; }
+
+/* ---------- Фильтры и счётчик ---------- */
+.ed-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.ed-count {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: .04em;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+/* ---------- Массовые операции ----------
+   Живёт внутри липкой панели: класс .on переключается без
+   перерисовки списка, поэтому раскрытие анимируется честно. */
+.ed-bulk {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 1px solid transparent;
+  transition:
+    grid-template-rows var(--t2) var(--ease),
+    margin-top var(--t2) var(--ease),
+    padding-top var(--t2) var(--ease),
+    border-color var(--t2) var(--ease);
+}
+.ed-bulk.on {
+  grid-template-rows: 1fr;
+  margin-top: 3px;
+  padding-top: 12px;
+  border-top-color: var(--glass-brd);
+}
+.ed-bulk-in {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ed-bulk-n {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: var(--pill);
+  border: 1px solid rgba(34, 211, 238, .4);
+  background: rgba(34, 211, 238, .12);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: #a5ecff;
+}
+
+/* ============================================================
+   СПИСОК ВОПРОСОВ
+   ============================================================ */
+.elist {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.eq {
+  position: relative;
+  border-radius: var(--r2);
+  border: 1px solid var(--glass-brd);
+  background: rgba(148, 170, 255, .04);
+  overflow: hidden;
+  scroll-margin-top: calc(var(--topbar-h) + 170px);
+  transition:
+    border-color var(--t1) var(--ease),
+    background var(--t1) var(--ease),
+    box-shadow var(--t2) var(--ease);
+}
+.eq::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: var(--grad-brand);
+  opacity: 0;
+  transition: opacity var(--t1) var(--ease);
+}
+.eq:hover {
+  border-color: var(--glass-brd-2);
+  background: rgba(148, 170, 255, .075);
+}
+.eq:focus-within { border-color: rgba(34, 211, 238, .45); }
+.eq.open {
+  border-color: var(--glass-brd-2);
+  background: rgba(20, 26, 56, .58);
+}
+.eq.open::before { opacity: .75; }
+.eq.editing {
+  border-color: rgba(34, 211, 238, .55);
+  background: rgba(34, 211, 238, .06);
+  box-shadow: var(--glow-cyan);
+  animation: eq-edit-in .32s var(--ease);
+}
+.eq.editing::before { opacity: 1; }
+@keyframes eq-edit-in {
+  from { box-shadow: 0 0 0 0 rgba(34, 211, 238, .34); }
+  to   { box-shadow: var(--glow-cyan); }
+}
+
+/* ---------- Шапка строки ---------- */
+.eq-head {
+  display: grid;
+  grid-template-columns: 22px 62px 88px minmax(0, 1fr) auto;
+  grid-template-areas: "sel num type text actions";
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px 12px 16px;
+  cursor: pointer;
+}
+.eq-sel {
+  grid-area: sel;
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+}
+.eq-num {
+  grid-area: num;
+  display: grid;
+  place-items: center;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--glass-brd);
+  background: rgba(10, 13, 32, .6);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+.eq-type {
+  grid-area: type;
+  justify-self: start;
+  padding: 4px 10px;
+  border-radius: var(--pill);
+  border: 1px solid currentColor;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  white-space: nowrap;
+}
+.eq-type.one {
+  color: #a5ecff;
+  background: rgba(34, 211, 238, .1);
+}
+.eq-type.multi {
+  color: #cbb6ff;
+  background: rgba(139, 92, 246, .13);
+}
+.eq-text {
+  grid-area: text;
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.eq.open .eq-text {
+  display: block;
+  overflow: visible;
+  color: var(--text);
+}
+
+/* ---------- Действия строки ---------- */
+.eq-actions {
+  grid-area: actions;
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.eq-act {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--glass-brd);
+  color: var(--text-faint);
+  transition:
+    color var(--t1) var(--ease),
+    border-color var(--t1) var(--ease),
+    background var(--t1) var(--ease),
+    transform var(--t1) var(--ease);
+}
+.eq-act .ic { width: 15px; height: 15px; }
+.eq:hover .eq-act { color: var(--text-dim); }
+.eq-act:hover {
+  transform: translateY(-2px);
+  color: var(--cyan);
+  border-color: rgba(34, 211, 238, .42);
+  background: rgba(34, 211, 238, .1);
+}
+.eq-act.del:hover {
+  color: #ffb3c0;
+  border-color: rgba(255, 77, 109, .5);
+  background: rgba(255, 77, 109, .13);
+}
+
+/* ---------- Тело строки ----------
+   Вертикальный паддинг только в открытом виде — иначе
+   border-box не даст схлопнуть строку в 0fr. */
+.eq-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--t2) var(--ease);
+}
+.eq.open .eq-body { grid-template-rows: 1fr; }
+.eq-inner {
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 16px;
+}
+.eq.open .eq-inner { padding: 0 16px 16px; }
+
+/* ============================================================
+   ФОРМА ВОПРОСА
+   ============================================================ */
+.eq-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 4px;
+}
+.eq-label {
+  display: block;
+  margin-bottom: 8px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.eq-form textarea {
+  min-height: 132px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* ---------- Вариант ответа ---------- */
+.eq-optrow {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 34px;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.eq-ok {
+  width: 19px;
+  height: 19px;
+  cursor: pointer;
+  accent-color: var(--green); /* верный ответ — зелёная галочка */
+}
+.eq-optrow input[type="text"] { min-height: 42px; }
+.eq-rm {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--glass-brd);
+  color: var(--text-faint);
+  transition:
+    color var(--t1) var(--ease),
+    border-color var(--t1) var(--ease),
+    background var(--t1) var(--ease);
+}
+.eq-rm .ic { width: 15px; height: 15px; }
+.eq-rm:hover {
+  color: #ffb3c0;
+  border-color: rgba(255, 77, 109, .5);
+  background: rgba(255, 77, 109, .13);
+}
+.eq-hint {
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-faint);
+}
+
+/* ---------- Подвал формы ---------- */
+.eq-formfoot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px solid var(--glass-brd);
+}
+.eq-mono {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-dim);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.eq-mono input {
+  width: 17px;
+  height: 17px;
+  cursor: pointer;
+}
+.eq-mono:hover { color: var(--text); }
+.eq-kwrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.eq-kwrap select {
+  width: 92px;
+  min-height: 38px;
+  padding: 7px 30px 7px 11px;
+  background-position: right 9px center;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+/* ============================================================
+   ПУСТОЕ СОСТОЯНИЕ
+   ============================================================ */
+.ed-empty {
+  padding: 46px 24px;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.ed-empty .ic { width: 38px; height: 38px; opacity: .5; }
+
+/* ============================================================
+   АДАПТИВ
+   ============================================================ */
+@media (max-width: 980px) {
+  .eq-head {
+    grid-template-columns: 22px 58px 82px minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+  .ed-sort { width: 150px; }
+}
+
+@media (max-width: 700px) {
+  .ed-panel { padding: 15px 14px; }
+  .ed-subjrow { gap: 8px; }
+  .ed-subj { flex: 1 1 100%; order: -1; }
+  .ed-dot { order: -2; }
+  .ed-actions .btn { flex: 1 1 auto; }
+
+  .ed-toolbar { padding: 11px 12px; gap: 9px; }
+  .ed-search-wrap { flex: 1 1 150px; }
+  .ed-sort { width: 124px; font-size: 13px; }
+  /* Фильтры — прокручиваемая лента в языке сайта */
+  .ed-filters {
+    flex: 1 1 130px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 5px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(139, 92, 246, .8) rgba(8, 10, 24, .5);
+  }
+  .ed-filters::-webkit-scrollbar { height: 5px; }
+  .ed-filters::-webkit-scrollbar-track {
+    background: rgba(8, 10, 24, .5);
+    border-radius: var(--pill);
+  }
+  .ed-filters::-webkit-scrollbar-thumb {
+    background: linear-gradient(90deg, var(--cyan), var(--violet));
+    border-radius: var(--pill);
+    border: none;
+  }
+  .ed-filters .fchip { flex: none; }
+  .ed-count { margin-left: auto; font-size: 10.5px; }
+
+  .eq-head {
+    grid-template-columns: 22px 56px auto minmax(0, 1fr);
+    grid-template-areas:
+      "sel num type actions"
+      "text text text text";
+    gap: 9px 8px;
+    padding: 11px 12px 11px 14px;
+  }
+  .eq-actions { justify-self: end; }
+  .eq-inner { padding: 0 12px; }
+  .eq.open .eq-inner { padding: 0 12px 13px; }
+  .eq-text { font-size: 13px; }
+  .eq-form textarea { min-height: 118px; }
+}
+
+@media (max-width: 480px) {
+  .ed-toolrow-sub { gap: 8px; }
+  .ed-count { flex: 1 1 100%; margin-left: 0; order: 3; }
+  .eq-optrow {
+    grid-template-columns: 20px minmax(0, 1fr) 32px;
+    gap: 8px;
+  }
+  .eq-formfoot { gap: 10px; }
+  .eq-formfoot .spacer { display: none; }
+  .eq-formfoot .btn { flex: 1 1 auto; }
+  .eq-mono { flex: 1 1 100%; }
+  .eq-kwrap { flex: 1 1 100%; }
+  .eq-kwrap select { flex: 1 1 auto; width: auto; }
+  .eq-act { width: 28px; height: 28px; }
+  .eq-num { height: 26px; font-size: 11px; }
+  .eq-type { padding: 3px 8px; font-size: 10px; }
+}

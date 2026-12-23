@@ -1,0 +1,623 @@
+/* ============================================================
+   ЭКЗАМЕН-ТРЕНАЖЁР · css/quiz.css
+   ------------------------------------------------------------
+   Файл 22/30. Пятый CSS, только index.html:
+   base → layout → components → start → quiz
+   Контракт разметки #screen-quiz:
+   <div id="timebar"><div id="timebar-fill"></div></div>
+   <div class="quiz-grid">
+     <div class="quiz-main">
+       <article id="qcard" class="qcard panel"></article>
+       <div class="quiz-hints">
+         <span><kbd>1</kbd>–<kbd>9</kbd> выбор варианта</span>
+         <span><kbd>←</kbd><kbd>→</kbd> навигация</span>
+         <span><kbd>Enter</kbd> далее</span>
+       </div>
+     </div>
+     <aside class="quiz-side panel">
+       <div class="panel-head">
+         <span class="panel-title">Карта билета</span>
+         <span id="side-count"></span>
+       </div>
+       <div class="side-progress"><div id="side-bar"></div></div>
+       <div id="side-status" class="side-status"></div>
+       <div id="qmap" class="qmap" role="group" aria-label="Вопросы билета"></div>
+       <div id="legend" class="legend"></div>
+       <button id="finish-early" class="btn ghost small wide" type="button">
+         <span class="i" data-ic="flag"></span><span>Завершить досрочно</span>
+       </button>
+     </aside>
+   </div>
+   Таймер в шапке (layout.css управляет только видимостью):
+   <div id="timer-chip" class="timer-chip">
+     <svg class="tring" viewBox="0 0 36 36" aria-hidden="true">
+       <circle class="tring-bg" cx="18" cy="18" r="15.5"/>
+       <circle id="tring-fg" class="tring-fg" cx="18" cy="18" r="15.5"/>
+     </svg>
+     <span id="timer-text">00:00</span>
+   </div>
+   ВАЖНО:
+   · r = 15.5 → длина окружности 97.389 = CONFIG.RING.timer;
+     quiz.js пишет только strokeDashoffset, dasharray задан здесь;
+   · quiz.js перезаписывает className у #timer-chip и #timebar —
+     все состояния заданы по id + .warn / .danger;
+   · .qcard лежит внутри .quiz-main, а не прямо в .screen,
+     поэтому его анимации не конфликтуют с входом экрана;
+   · порядок .qchip.cur последним не нужен: текущий вопрос
+     получает кольцо, а не перекраску — статус остаётся читаемым.
+   ============================================================ */
+
+/* ============================================================
+   ПОЛОСА ВРЕМЕНИ
+   ============================================================ */
+#timebar {
+  height: 4px;
+  border-radius: var(--pill);
+  background: rgba(148, 170, 255, .12);
+  overflow: hidden;
+}
+#timebar-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: inherit;
+  background: var(--grad-brand);
+  transition: width .25s linear, background var(--t2) var(--ease);
+}
+#timebar.warn #timebar-fill { background: var(--grad-fire); }
+#timebar.danger #timebar-fill { background: var(--grad-danger); }
+
+/* ============================================================
+   ТАЙМЕР В ШАПКЕ
+   ============================================================ */
+.timer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  flex: none;
+  padding: 5px 13px 5px 7px;
+  border-radius: var(--pill);
+  border: 1px solid var(--glass-brd-2);
+  background: var(--glass-2);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  transition:
+    color var(--t2) var(--ease),
+    border-color var(--t2) var(--ease),
+    background var(--t2) var(--ease);
+}
+.tring {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  transform: rotate(-90deg);   /* отсчёт начинается сверху */
+}
+.tring-bg {
+  fill: none;
+  stroke: rgba(148, 170, 255, .18);
+  stroke-width: 3;
+}
+.tring-fg {
+  fill: none;
+  stroke: var(--cyan);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 97.389;    /* 2π × 15.5 — CONFIG.RING.timer */
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset .25s linear, stroke var(--t2) var(--ease);
+}
+.timer-chip.warn {
+  border-color: rgba(251, 191, 36, .5);
+  background: rgba(251, 191, 36, .1);
+  color: #ffd9a1;
+}
+.timer-chip.warn .tring-fg { stroke: var(--amber); }
+.timer-chip.danger {
+  border-color: rgba(255, 77, 109, .58);
+  background: rgba(255, 77, 109, .13);
+  color: #ffb3c0;
+  animation: timer-pulse 1.1s ease-in-out infinite;
+}
+.timer-chip.danger .tring-fg { stroke: var(--red); }
+@keyframes timer-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 77, 109, 0); }
+  50%      { box-shadow: 0 0 0 5px rgba(255, 77, 109, .16); }
+}
+
+/* ============================================================
+   СЕТКА ЭКРАНА
+   ============================================================ */
+.quiz-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  align-items: start;
+}
+.quiz-main { min-width: 0; }
+
+/* ============================================================
+   КАРТОЧКА ВОПРОСА
+   ============================================================ */
+.qcard { padding: 24px; }
+
+.q-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.q-num {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: .2em;
+  color: var(--text-faint);
+}
+.q-num b {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0;
+  line-height: 1;
+  color: var(--cyan);
+}
+.q-num span { font-size: 12px; letter-spacing: .06em; }
+.q-tags { display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; }
+
+.q-text {
+  margin-top: 18px;
+  font-size: clamp(17px, 2vw, 20px);
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.q-type {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 14px;
+  padding: 9px 13px;
+  border-radius: var(--r1);
+  border: 1px solid var(--glass-brd);
+  background: rgba(148, 170, 255, .05);
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+.q-type .ic { width: 16px; height: 16px; flex: none; color: var(--cyan); }
+.q-type.multi {
+  border-color: rgba(139, 92, 246, .34);
+  background: rgba(139, 92, 246, .1);
+  color: #cbb6ff;
+}
+.q-type.multi .ic { color: var(--violet); }
+
+/* ---------- Варианты ответа ---------- */
+.opts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
+}
+.opt {
+  display: grid;
+  grid-template-columns: 30px 24px minmax(0, 1fr) auto;
+  grid-template-areas: "key mark text verdict";
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 15px;
+  border-radius: var(--r2);
+  border: 1px solid var(--glass-brd);
+  background: var(--glass-2);
+  color: var(--text);
+  text-align: left;
+  transition:
+    transform var(--t1) var(--ease),
+    border-color var(--t1) var(--ease),
+    background var(--t1) var(--ease),
+    box-shadow var(--t2) var(--ease),
+    opacity var(--t2) var(--ease);
+}
+.opt:hover {
+  transform: translateY(-2px);
+  border-color: var(--glass-brd-2);
+  background: rgba(30, 38, 76, .72);
+}
+.opt:active { transform: translateY(0) scale(.995); }
+
+.opt-key {
+  grid-area: key;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--glass-brd-2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim);
+  transition: background var(--t1) var(--ease), color var(--t1) var(--ease), border-color var(--t1) var(--ease);
+}
+.opt-mark {
+  grid-area: mark;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid var(--glass-brd-2);
+  color: transparent;
+  transition: background var(--t1) var(--ease), color var(--t1) var(--ease), border-color var(--t1) var(--ease);
+}
+.opt-mark .ic { width: 14px; height: 14px; }
+.opt.multi .opt-mark { border-radius: 7px; }   /* множественный выбор — «квадрат» */
+
+.opt-text {
+  grid-area: text;
+  min-width: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.opt-text.mono { font-size: 13.5px; }
+
+.opt-verdict {
+  grid-area: verdict;
+  flex: none;
+  padding: 3px 9px;
+  border-radius: var(--pill);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  white-space: nowrap;
+}
+.opt-verdict.v-ok {
+  border: 1px solid rgba(52, 211, 153, .42);
+  background: rgba(52, 211, 153, .14);
+  color: #a7f3d0;
+}
+.opt-verdict.v-bad {
+  border: 1px solid rgba(255, 77, 109, .42);
+  background: rgba(255, 77, 109, .14);
+  color: #ffb3c0;
+}
+
+/* Выбранный вариант */
+.opt.sel {
+  border-color: rgba(34, 211, 238, .58);
+  background: rgba(34, 211, 238, .1);
+  box-shadow: var(--glow-cyan);
+}
+.opt.sel .opt-key {
+  background: var(--cyan);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+.opt.sel .opt-mark {
+  border-color: var(--cyan);
+  background: rgba(34, 211, 238, .18);
+  color: var(--cyan);
+}
+
+/* Мгновенная проверка: верный / ошибочный / приглушённый */
+.opt.rev-ok {
+  border-color: rgba(52, 211, 153, .55);
+  background: rgba(52, 211, 153, .1);
+}
+.opt.rev-ok .opt-key {
+  background: var(--green);
+  border-color: transparent;
+  color: #04140f;
+}
+.opt.rev-ok .opt-mark {
+  border-color: var(--green);
+  background: rgba(52, 211, 153, .2);
+  color: var(--green);
+}
+.opt.rev-bad {
+  border-color: rgba(255, 77, 109, .55);
+  background: rgba(255, 77, 109, .1);
+}
+.opt.rev-bad .opt-key {
+  background: var(--red);
+  border-color: transparent;
+  color: #1a0308;
+}
+.opt.rev-bad .opt-mark {
+  border-color: var(--red);
+  background: rgba(255, 77, 109, .2);
+  color: var(--red);
+}
+.opt.rev-dim { opacity: .5; }
+
+/* После фиксации ответы не «прыгают» под курсором */
+.opts.locked .opt,
+.opt:disabled { cursor: default; }
+.opt:disabled:hover { transform: none; }
+.opt:disabled:active { transform: none; }
+
+/* ---------- Вердикт по вопросу ---------- */
+.q-feedback {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: var(--r2);
+  border: 1px solid var(--glass-brd-2);
+  animation: fb-in .3s var(--ease);
+}
+.q-feedback .ic { width: 22px; height: 22px; }
+.q-feedback b { display: block; font-size: 14.5px; }
+.q-feedback span {
+  display: block;
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+.q-feedback.good {
+  border-color: rgba(52, 211, 153, .42);
+  background: rgba(52, 211, 153, .09);
+}
+.q-feedback.good .ic, .q-feedback.good b { color: var(--green); }
+.q-feedback.bad {
+  border-color: rgba(255, 77, 109, .42);
+  background: rgba(255, 77, 109, .09);
+}
+.q-feedback.bad .ic, .q-feedback.bad b { color: var(--red); }
+@keyframes fb-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ---------- Навигация по билету ---------- */
+.q-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--glass-brd);
+}
+.q-nav #btn-prev { margin-right: auto; }
+
+/* ---------- Подсказки клавиатуры ---------- */
+.quiz-hints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin-top: 14px;
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--text-faint);
+}
+.quiz-hints span { display: inline-flex; align-items: center; gap: 7px; }
+
+/* ---------- Перелистывание вопросов ---------- */
+.qcard.anim-next { animation: q-next .34s var(--ease); }
+.qcard.anim-prev { animation: q-prev .34s var(--ease); }
+@keyframes q-next {
+  from { opacity: 0; transform: translateX(28px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes q-prev {
+  from { opacity: 0; transform: translateX(-28px); }
+  to   { opacity: 1; transform: none; }
+}
+/* Варианты входят лесенкой — только при перелистывании */
+.qcard.anim-next .opt,
+.qcard.anim-prev .opt { animation: opt-in .3s var(--ease) backwards; }
+.qcard .opt:nth-child(1) { animation-delay: .04s; }
+.qcard .opt:nth-child(2) { animation-delay: .08s; }
+.qcard .opt:nth-child(3) { animation-delay: .12s; }
+.qcard .opt:nth-child(4) { animation-delay: .16s; }
+.qcard .opt:nth-child(5) { animation-delay: .20s; }
+.qcard .opt:nth-child(n+6) { animation-delay: .24s; }
+@keyframes opt-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ============================================================
+   БОКОВАЯ ПАНЕЛЬ: КАРТА БИЛЕТА
+   ============================================================ */
+.quiz-side {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+#side-count {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cyan);
+}
+.side-progress {
+  height: 6px;
+  border-radius: var(--pill);
+  background: rgba(148, 170, 255, .12);
+  overflow: hidden;
+}
+#side-bar {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--grad-ok);
+  transition: width var(--t2) var(--ease);
+}
+.side-status { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.qmap {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  gap: 6px;
+  max-height: 268px;
+  overflow-y: auto;
+  padding: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139, 92, 246, .8) rgba(8, 10, 24, .5);
+}
+.qmap::-webkit-scrollbar { width: 6px; height: 6px; }
+.qmap::-webkit-scrollbar-track {
+  background: rgba(8, 10, 24, .5);
+  border-radius: var(--pill);
+}
+.qmap::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--cyan), var(--violet));
+  border-radius: var(--pill);
+  border: none;
+}
+.qmap::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, var(--magenta), var(--violet));
+}
+
+.qchip {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 9px;
+  border: 1px solid var(--glass-brd);
+  background: rgba(10, 13, 32, .6);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-faint);
+  transition:
+    transform var(--t1) var(--ease-spring),
+    border-color var(--t1) var(--ease),
+    background var(--t1) var(--ease),
+    color var(--t1) var(--ease),
+    box-shadow var(--t2) var(--ease);
+}
+.qchip:hover {
+  transform: translateY(-2px);
+  color: var(--text);
+  border-color: var(--glass-brd-2);
+}
+.qchip.done {
+  border-color: rgba(34, 211, 238, .4);
+  background: rgba(34, 211, 238, .12);
+  color: #a5ecff;
+}
+.qchip.good {
+  border-color: rgba(52, 211, 153, .45);
+  background: rgba(52, 211, 153, .14);
+  color: #a7f3d0;
+}
+.qchip.bad {
+  border-color: rgba(255, 77, 109, .45);
+  background: rgba(255, 77, 109, .14);
+  color: #ffb3c0;
+}
+/* Текущий вопрос — кольцо и масштаб, статус не перекрашивается */
+.qchip.cur {
+  transform: scale(1.09);
+  border-color: var(--cyan);
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, .32), var(--glow-cyan);
+}
+.qchip.cur:not(.done):not(.good):not(.bad) { background: rgba(34, 211, 238, .16); }
+
+/* ---------- Легенда ---------- */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--glass-brd);
+  font-size: 11px;
+  color: var(--text-faint);
+}
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.lg {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 3px;
+  border: 1px solid var(--glass-brd-2);
+  background: rgba(10, 13, 32, .6);
+}
+.lg.cur {
+  border-color: var(--cyan);
+  background: rgba(34, 211, 238, .18);
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, .28);
+}
+.lg.done { border-color: rgba(34, 211, 238, .45); background: rgba(34, 211, 238, .16); }
+.lg.good { border-color: rgba(52, 211, 153, .5); background: rgba(52, 211, 153, .18); }
+.lg.bad  { border-color: rgba(255, 77, 109, .5); background: rgba(255, 77, 109, .18); }
+
+.btn.wide { width: 100%; }
+
+/* ============================================================
+   АДАПТИВ
+   980px — общий порог планшета: quiz.js по нему же включает
+   автопрокрутку карты, поэтому карта становится лентой сверху.
+   ============================================================ */
+@media (min-width: 981px) {
+  .quiz-side {
+    position: sticky;
+    top: calc(var(--topbar-h) + 20px);
+  }
+}
+
+@media (max-width: 980px) {
+  .quiz-grid { grid-template-columns: minmax(0, 1fr); }
+  /* Карта — компактная лента над вопросом: scrollIntoView
+     почти не двигает страницу, вопрос остаётся на виду */
+  .quiz-side { order: -1; padding: 15px; gap: 12px; }
+  .qmap {
+    display: flex;
+    flex-wrap: nowrap;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 6px;
+  }
+  .qchip { width: 34px; }
+  .quiz-side .btn.wide { align-self: flex-start; width: auto; }
+}
+
+@media (max-width: 640px) {
+  .qcard { padding: 18px 15px; }
+  .q-tags { justify-content: flex-start; }
+  .q-num b { font-size: 22px; }
+  .opt {
+    grid-template-columns: 28px 22px minmax(0, 1fr);
+    grid-template-areas:
+      "key mark text"
+      "verdict verdict verdict";
+    gap: 9px 10px;
+    padding: 12px 13px;
+  }
+  .opt-key { width: 26px; height: 26px; }
+  .opt-verdict { justify-self: start; }
+  .opt-text { font-size: 14px; }
+  /* Главное действие — сверху и на всю ширину */
+  .q-nav { flex-wrap: wrap; }
+  .q-nav #btn-next { order: -1; flex: 1 1 100%; margin: 0; }
+  .q-nav #btn-prev { flex: 1 1 auto; margin-right: 0; }
+  .q-nav #btn-answer { flex: 1 1 auto; }
+  .quiz-hints { gap: 6px 12px; font-size: 11.5px; }
+}
+
+@media (max-width: 400px) {
+  .q-top { gap: 10px; }
+  .q-feedback { grid-template-columns: 18px minmax(0, 1fr); gap: 10px; padding: 12px 13px; }
+  .q-feedback .ic { width: 18px; height: 18px; }
+  .legend { gap: 5px 10px; }
+}

@@ -1,0 +1,436 @@
+/* ============================================================
+   ЭКЗАМЕН-ТРЕНАЖЁР · css/layout.css
+   ------------------------------------------------------------
+   Файл 19/30. Второй CSS в обоих HTML:
+   <link rel="stylesheet" href="css/base.css">
+   <link rel="stylesheet" href="css/layout.css">
+   Каркас: шапка → контейнер → экраны → подвал.
+   Контракт разметки index.html:
+   <a class="skip" href="#app">К содержимому</a>
+   <header id="topbar" class="topbar">
+     <div class="topbar-in">
+       <button id="brand-home" class="brand" type="button">
+         <span class="brand-mark"><span class="i" data-ic="book"></span></span>
+         <span class="brand-text"><b>Экзамен</b><i>тренажёр</i></span>
+       </button>
+       <span id="top-badge"></span>
+       <span class="spacer"></span>
+       <span id="top-progress"></span>
+       <div id="timer-chip" class="timer-chip">…</div>
+       <div class="topbar-actions">
+         <button id="sound-btn" class="icon-btn" type="button"></button>
+         <button id="user-chip" class="user-chip hidden" type="button">
+           <span id="user-dot" class="user-dot"></span>
+           <span id="user-name" class="user-name"></span>
+         </button>
+         <button id="logout-btn" class="icon-btn" type="button">
+           <span class="i" data-ic="logout"></span>
+         </button>
+       </div>
+     </div>
+   </header>
+   <main id="app" class="main">
+     <section id="screen-start" class="screen" tabindex="-1">…</section>
+     … quiz / result / editor …
+   </main>
+   <footer class="foot"><div class="foot-in">…</div></footer>
+   register.html: та же шапка, но .brand — div, без badge,
+   progress, timer и профиля; в .main лежит .reg-wrap.
+   ВАЖНО ДЛЯ СЛЕДУЮЩИХ CSS:
+   · quiz.js перезаписывает className у #timer-chip и #timebar —
+     стилизовать их по id или по .timer-chip, не по доп. классам;
+   · видимость шапочных элементов по экранам задана здесь через
+     id-селекторы — они переживают любой порядок файлов;
+   · вход экрана анимирует ПРЯМЫХ детей .screen с нулевой
+     специфичностью (:where) — свои keyframe-анимации вешайте
+     на вложенные элементы или на класс: они всегда сильнее.
+   ============================================================ */
+
+/* ============================================================
+   СКИП-ССЫЛКА (клавиатурная доступность)
+   ============================================================ */
+.skip {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  z-index: 200;
+  transform: translate(-50%, -180%);
+  padding: 10px 20px;
+  border-radius: var(--pill);
+  background: var(--grad-brand);
+  color: var(--on-accent);
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: var(--shadow-2);
+  transition: transform var(--t2) var(--ease);
+}
+.skip:focus-visible { transform: translate(-50%, 0); }
+
+/* ============================================================
+   ШАПКА
+   ============================================================ */
+.topbar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: var(--z-topbar);
+  height: var(--topbar-h);
+  background: linear-gradient(180deg, rgba(8, 10, 26, .86), rgba(8, 10, 26, .60));
+  backdrop-filter: blur(var(--blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(140%);
+  border-bottom: 1px solid var(--glass-brd);
+  transition:
+    background var(--t2) var(--ease),
+    box-shadow var(--t2) var(--ease),
+    border-color var(--t2) var(--ease);
+}
+/* Неоновая линия по нижней кромке — проявляется при прокрутке */
+.topbar::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: -1px;
+  height: 1px;
+  background: var(--grad-line);
+  opacity: 0;
+  transition: opacity var(--t2) var(--ease);
+}
+.topbar.scrolled {
+  background: linear-gradient(180deg, rgba(6, 8, 20, .95), rgba(6, 8, 20, .80));
+  border-bottom-color: var(--glass-brd-2);
+  box-shadow: 0 10px 34px rgba(2, 4, 14, .55);
+}
+.topbar.scrolled::after { opacity: 1; }
+
+.topbar-in {
+  height: 100%;
+  max-width: var(--wrap);
+  margin: 0 auto;
+  padding: 0 var(--pad);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* ---------- Бренд ---------- */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  padding: 4px 8px 4px 4px;
+  border-radius: var(--r2);
+  transition: transform var(--t1) var(--ease);
+}
+button.brand:hover { transform: translateY(-1px); }
+button.brand:active { transform: translateY(0) scale(.985); }
+
+.brand-mark {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--grad-brand);
+  color: var(--on-accent);
+  box-shadow:
+    0 6px 18px rgba(34, 211, 238, .26),
+    inset 0 1px 0 rgba(255, 255, 255, .38);
+}
+.brand-mark .ic { width: 19px; height: 19px; }
+.brand-mark::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 15px;
+  border: 1px solid rgba(34, 211, 238, .38);
+  animation: brand-pulse 3.8s ease-in-out infinite;
+}
+@keyframes brand-pulse {
+  0%, 100% { opacity: .22; transform: scale(1); }
+  50%      { opacity: .60; transform: scale(1.07); }
+}
+
+.brand-text { display: flex; flex-direction: column; line-height: 1.06; }
+.brand-text b {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: .01em;
+}
+.brand-text i {
+  font-style: normal;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: .24em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+/* ---------- Счётчик банка ---------- */
+#top-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
+  border-radius: var(--pill);
+  border: 1px solid var(--glass-brd);
+  background: var(--glass-2);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: .16em;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+#top-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan);
+}
+
+/* ---------- Прогресс теста ---------- */
+#top-progress {
+  padding: 6px 12px;
+  border-radius: var(--pill);
+  border: 1px solid rgba(34, 211, 238, .28);
+  background: rgba(34, 211, 238, .08);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: .08em;
+  color: var(--cyan);
+  white-space: nowrap;
+}
+
+/* ---------- Правая группа ---------- */
+.topbar-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.topbar-actions .icon-btn { width: 38px; height: 38px; }
+
+.user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 220px;
+  padding: 5px 13px 5px 5px;
+  border-radius: var(--pill);
+  border: 1px solid var(--glass-brd);
+  background: var(--glass-2);
+  transition:
+    transform var(--t1) var(--ease),
+    border-color var(--t1) var(--ease),
+    background var(--t1) var(--ease);
+}
+.user-chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--glass-brd-2);
+  background: rgba(30, 38, 76, .72);
+}
+.user-chip:active { transform: translateY(0) scale(.985); }
+
+.user-dot {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--uc, var(--cyan));
+  color: var(--on-accent);
+  font-weight: 800;
+  font-size: 13px;
+  box-shadow: 0 0 14px rgba(34, 211, 238, .38);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--uc, #22d3ee) 48%, transparent);
+}
+.user-name {
+  max-width: 140px;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Что видно на каком экране ----------
+   id-селекторы: специфичность выше, чем у .timer-chip из quiz.css,
+   поэтому правила работают при любом порядке подключения. */
+#top-progress,
+#timer-chip { display: none; }
+
+body[data-screen="quiz"] #top-progress,
+body[data-screen="quiz"] #timer-chip { display: inline-flex; }
+
+body[data-screen="quiz"] #top-badge { display: none; }
+body[data-screen="quiz"] .foot { display: none; }
+
+/* ============================================================
+   КОНТЕЙНЕР
+   ============================================================ */
+.main {
+  position: relative;
+  z-index: var(--z-main);
+  max-width: var(--wrap);
+  margin: 0 auto;
+  padding: calc(var(--topbar-h) + 30px) var(--pad) 72px;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* ============================================================
+   ЭКРАНЫ
+   ============================================================ */
+.screen { scroll-margin-top: calc(var(--topbar-h) + 18px); }
+/* Фокус секции — контекст для скринридера, не визуальная рамка */
+.screen:focus,
+.screen:focus-visible { outline: none; }
+
+/* Вертикальный ритм между блоками экрана (нулевая специфичность —
+   любой экран может переопределить своим правилом) */
+:where(.screen > * + *) { margin-top: 22px; }
+
+/* ---------- Ступенчатый вход ----------
+   app.js перезапускает класс .enter при каждой смене экрана.
+   Финальный кадр — transform: none, чтобы не создавать постоянный
+   containing block для sticky-панелей внутри экранов. */
+:where(.screen.enter) { animation: screen-fade var(--t2) var(--ease) both; }
+:where(.screen.enter > *) { animation: screen-rise var(--t3) var(--ease) both; }
+
+:where(.screen.enter > *:nth-child(1)) { animation-delay: .03s; }
+:where(.screen.enter > *:nth-child(2)) { animation-delay: .09s; }
+:where(.screen.enter > *:nth-child(3)) { animation-delay: .15s; }
+:where(.screen.enter > *:nth-child(4)) { animation-delay: .21s; }
+:where(.screen.enter > *:nth-child(5)) { animation-delay: .27s; }
+:where(.screen.enter > *:nth-child(6)) { animation-delay: .33s; }
+:where(.screen.enter > *:nth-child(n+7)) { animation-delay: .38s; }
+
+@keyframes screen-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes screen-rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ============================================================
+   ЗАГОЛОВКИ ЭКРАНОВ (общий каркас для editor / result)
+   ============================================================ */
+.overline {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.overline::before {
+  content: '';
+  width: 24px;
+  height: 1px;
+  background: var(--grad-brand);
+}
+
+.screen-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.screen-head-main { flex: 1 1 320px; min-width: 0; }
+.screen-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(22px, 3vw, 32px);
+  line-height: 1.15;
+  letter-spacing: -.01em;
+}
+.screen-sub {
+  margin-top: 8px;
+  color: var(--text-dim);
+  font-size: 14px;
+}
+.screen-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* ============================================================
+   ПОДВАЛ
+   ============================================================ */
+.foot {
+  position: relative;
+  z-index: var(--z-main);
+  max-width: var(--wrap);
+  margin: 0 auto;
+  padding: 0 var(--pad) 40px;
+}
+.foot-in {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-top: 20px;
+  border-top: 1px solid var(--glass-brd);
+  color: var(--text-faint);
+  font-size: 12.5px;
+}
+.foot-in b { color: var(--text-dim); font-weight: 600; }
+.foot-keys {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+/* ============================================================
+   ПОД PIN-ЗАМКОМ
+   Замок перекрывает экран, но交互 с фоном гасим и на уровне CSS.
+   ============================================================ */
+body.locked .topbar,
+body.locked .main,
+body.locked .foot {
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ============================================================
+   АДАПТИВ ШАПКИ И КОНТЕЙНЕРА
+   980px — общий порог планшета (совпадает с quiz.js)
+   ============================================================ */
+@media (max-width: 980px) {
+  .topbar-in { gap: 10px; }
+  #top-badge { display: none; }
+  .user-name { max-width: 110px; }
+  .main { padding-bottom: 64px; }
+}
+
+@media (max-width: 700px) {
+  .brand-text { display: none; }
+  .user-name { display: none; }
+  .user-chip { padding: 5px; max-width: none; }
+  .screen-head { align-items: flex-start; }
+  .screen-actions { width: 100%; }
+  .foot-keys { margin-left: 0; }
+}
+
+@media (max-width: 560px) {
+  .topbar-in { gap: 8px; padding: 0 14px; }
+  .brand { padding: 2px; }
+  .brand-mark { width: 30px; height: 30px; border-radius: 10px; }
+  .brand-mark .ic { width: 17px; height: 17px; }
+  .topbar-actions { gap: 6px; }
+  .topbar-actions .icon-btn { width: 34px; height: 34px; }
+  .user-dot { width: 26px; height: 26px; font-size: 12px; }
+  #top-progress { padding: 5px 9px; font-size: 12px; }
+  .main {
+    padding: calc(var(--topbar-h) + 20px) 14px 56px;
+  }
+  /* В тесте профиль не нужен — освобождаем место таймеру */
+  body[data-screen="quiz"] .user-chip { display: none; }
+  :where(.screen > * + *) { margin-top: 18px; }
+}

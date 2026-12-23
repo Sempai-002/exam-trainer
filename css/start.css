@@ -1,0 +1,891 @@
+/* ============================================================
+   ЭКЗАМЕН-ТРЕНАЖЁР · css/start.css
+   ------------------------------------------------------------
+   Файл 21/30. Четвёртый CSS, только index.html:
+   base → layout → components → start
+   Контракт разметки #screen-start (прямые дети экрана:
+   .hero, .start-grid, #topics-wrap, .rules, .hist — своим
+   keyframe-анимациям здесь места нет, вход задаёт layout.css):
+   <div class="hero">
+     <span id="overline" class="overline"></span>
+     <h1 id="subj-title" class="hero-title"></h1>
+     <p id="lead-text" class="hero-lead"></p>
+     <div class="hero-facts">
+       <span class="hero-fact"><span class="i" data-ic="shield"></span>…</span>
+       … lock, target …
+     </div>
+   </div>
+   <div class="start-grid">
+     <div class="ticket-col">
+       <div id="ticket" class="ticket">
+         <div class="ticket-main">
+           <div class="ticket-top">
+             <span class="ticket-label">Экзаменационный билет</span>
+             <span id="t-stamp" class="ticket-stamp"></span>
+           </div>
+           <h2 id="t-title" class="ticket-title"></h2>
+           <div class="ticket-rows">
+             <div class="t-row"><span>Вопросов</span><b id="t-count"></b></div>
+             <div class="t-row"><span>Время</span><b id="t-time"></b></div>
+             <div class="t-row"><span>Режим</span><b id="t-mode"></b></div>
+             <div class="t-row"><span>Ответы</span><b id="t-fb"></b></div>
+           </div>
+           <div class="ticket-bars" aria-hidden="true"></div>
+           <span class="ticket-serial">Серия IT · локальный банк</span>
+         </div>
+         <div class="ticket-stub">
+           <span class="stub-label">Попытка</span>
+           <b id="t-attempt" class="stub-num">#1</b>
+           <button id="start-btn" class="btn primary ticket-go" type="button">
+             <span class="i" data-ic="play"></span><span>Начать тест</span>
+           </button>
+           <span class="stub-hint">Билет соберётся случайно</span>
+         </div>
+       </div>
+     </div>
+     <div class="panel settings">
+       <div class="panel-head"><span class="panel-title">Настройка билета</span></div>
+       <div class="set-block">
+         <span class="set-label">Предмет</span>
+         <div id="subjects" class="subjects" role="radiogroup" aria-label="Предмет"></div>
+       </div>
+       <div class="set-block">
+         <span class="set-label">Режим</span>
+         <div class="modes" role="radiogroup" aria-label="Режим">
+           <button id="mode-std" class="mode-card" type="button" role="radio" aria-checked="true">
+             <span class="mode-name">Стандартный</span>
+             <b id="std-num" class="mode-num"></b>
+             <span id="std-meta" class="mode-meta"></span>
+           </button>
+           <button id="mode-adv" class="mode-card" type="button" role="radio" aria-checked="false">
+             <span class="mode-name">Марафон</span>
+             <b id="adv-num" class="mode-num"></b>
+             <span id="adv-meta" class="mode-meta"></span>
+           </button>
+         </div>
+       </div>
+       <div class="set-block">
+         <label class="switch">
+           <input type="checkbox" id="fb-switch">
+           <span class="switch-track"><span class="switch-knob"></span></span>
+           <span class="switch-text">Показывать ответы сразу</span>
+         </label>
+         <p class="set-hint">…</p>
+       </div>
+       <p id="cfg-summary" class="cfg-summary"></p>
+       <button id="settings-start" class="btn primary wide" type="button">
+         <span class="i" data-ic="play"></span><span>Запустить билет</span>
+       </button>
+       <div id="key-note" class="key-note"></div>
+     </div>
+   </div>
+   <div id="topics-wrap" class="topics-wrap">
+     <span class="set-label">Темы банка</span>
+     <div id="topics" class="topics"></div>
+   </div>
+   <div class="panel rules">… .rules-grid > .rule ×4, .rules-keys …</div>
+   <div class="panel hist">
+     <div class="panel-head">
+       <span class="panel-title">История попыток</span>
+       <span id="hist-best" class="hist-best"></span>
+     </div>
+     <div id="hist-list" class="hist-list"></div>
+     <div id="hist-empty" class="hist-empty">
+       <span class="i" data-ic="clock"></span><p>…</p>
+     </div>
+   </div>
+   JS управляет: .subj-card.active, .mode-card.active,
+   #ticket.bump (420 мс), #ticket.torn (340 мс), inline display
+   у #topics-wrap / #hist-best / #hist-empty, inline color и
+   borderColor у #t-stamp, --sc у карточек и строк истории,
+   --tc у чипов тем.
+   ============================================================ */
+
+/* ============================================================
+   HERO
+   ============================================================ */
+.hero-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(28px, 4.4vw, 46px);
+  line-height: 1.08;
+  letter-spacing: -.02em;
+  background: linear-gradient(100deg, #ffffff 12%, #b9c6ff 55%, #8ee6ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero-lead {
+  margin-top: 14px;
+  max-width: 68ch;
+  color: var(--text-dim);
+  font-size: 15.5px;
+}
+.hero-lead b { color: var(--text); font-weight: 700; }
+
+.hero-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+.hero-fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: var(--pill);
+  border: 1px solid var(--glass-brd);
+  background: var(--glass-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.hero-fact .ic { width: 15px; height: 15px; color: var(--cyan); }
+.hero-fact:nth-child(2) .ic { color: var(--violet); }
+.hero-fact:nth-child(3) .ic { color: var(--green); }
+
+/* ============================================================
+   СЕТКА ЭКРАНА
+   ============================================================ */
+.start-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, .96fr);
+  gap: 20px;
+  align-items: start;
+}
+
+/* ============================================================
+   БИЛЕТ
+   ============================================================ */
+.ticket {
+  --stub-w: 208px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--stub-w);
+  border-radius: var(--r3);
+  border: 1px solid var(--glass-brd-2);
+  background: linear-gradient(158deg, rgba(27, 34, 70, .93), rgba(12, 16, 38, .95));
+  box-shadow: var(--shadow-2);
+  transition: box-shadow var(--t2) var(--ease), transform var(--t2) var(--ease);
+}
+.ticket:hover { box-shadow: var(--shadow-2), var(--glow-violet); }
+
+/* Перфорация: два выбитых отверстия на линии отрыва */
+.ticket::before,
+.ticket::after {
+  content: '';
+  position: absolute;
+  right: calc(var(--stub-w) - 9px);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--bg0);
+  box-shadow: inset 0 0 0 1px rgba(148, 170, 255, .16);
+  z-index: 2;
+}
+.ticket::before { top: -9px; }
+.ticket::after { bottom: -9px; }
+
+.ticket-main {
+  position: relative;
+  padding: 22px 24px 20px;
+  min-width: 0;
+}
+.ticket-main::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 22px; right: 22px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--grad-brand);
+  opacity: .85;
+}
+
+.ticket-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.ticket-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+/* Цвет и цвет рамки задаёт subjects.js по предмету inline */
+.ticket-stamp {
+  flex: none;
+  padding: 5px 11px;
+  border: 2px solid var(--cyan);
+  border-radius: 8px;
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  transform: rotate(-4deg);
+  background: rgba(34, 211, 238, .10);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.ticket-title {
+  margin-top: 16px;
+  font-family: var(--font-display);
+  font-size: clamp(19px, 2.2vw, 25px);
+  font-weight: 700;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ticket-rows { margin-top: 18px; }
+.t-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px dashed rgba(148, 170, 255, .14);
+}
+.t-row:last-child { border-bottom: 0; }
+.t-row > span {
+  font-size: 12.5px;
+  color: var(--text-faint);
+  letter-spacing: .02em;
+}
+.t-row b {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: right;
+}
+.t-row b i {
+  font-style: normal;
+  font-size: .78em;
+  color: var(--text-faint);
+}
+#t-count { color: var(--cyan); font-size: 17px; }
+#t-time { color: var(--amber); }
+
+/* Штрих-код билета: три несоизмеримых периода дают неровный ритм */
+.ticket-bars {
+  height: 26px;
+  margin-top: 16px;
+  border-radius: 4px;
+  opacity: .5;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(238, 241, 255, .8) 0 2px, transparent 2px 5px),
+    repeating-linear-gradient(90deg, rgba(238, 241, 255, .55) 0 1px, transparent 1px 7px),
+    repeating-linear-gradient(90deg, rgba(238, 241, 255, .4) 0 3px, transparent 3px 11px);
+}
+.ticket-serial {
+  display: block;
+  margin-top: 9px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+/* ---------- Отрывной корешок ---------- */
+.ticket-stub {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 22px 18px;
+  border-left: 2px dashed rgba(148, 170, 255, .3);
+  text-align: center;
+}
+.stub-label {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.stub-num {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--text);
+}
+.ticket-go { width: 100%; margin-top: 12px; }
+.stub-hint {
+  margin-top: 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-faint);
+}
+
+/* ---------- Реакции билета ----------
+   .bump — смена настроек (UI.bump, 420 мс),
+   .torn — отрыв корешка перед стартом (340 мс). */
+.ticket.bump { animation: ticket-bump .42s var(--ease); }
+@keyframes ticket-bump {
+  0%, 100% { transform: none; }
+  25% { transform: translateY(-5px) rotate(-.5deg); }
+  60% { transform: translateY(2px) rotate(.35deg); }
+}
+.ticket.torn { animation: ticket-lift .34s var(--ease) forwards; }
+.ticket.torn .ticket-stub { animation: stub-tear .34s var(--ease) forwards; }
+@keyframes ticket-lift {
+  to { transform: translateY(-6px) scale(1.012); box-shadow: var(--shadow-2), var(--glow-cyan); }
+}
+@keyframes stub-tear {
+  30% { transform: translate(4px, -2px) rotate(1.5deg); }
+  100% { transform: translate(34px, -18px) rotate(8deg); opacity: 0; }
+}
+
+/* ============================================================
+   ПАНЕЛЬ НАСТРОЙКИ
+   ============================================================ */
+.settings { padding: 20px; }
+.set-block + .set-block { margin-top: 20px; }
+.set-label {
+  display: block;
+  margin-bottom: 10px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.set-hint {
+  margin-top: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-faint);
+}
+.btn.wide { width: 100%; }
+
+/* ---------- Карточки предметов ---------- */
+.subjects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.subj-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30px;
+  grid-template-areas: "name check" "meta edit";
+  gap: 6px 8px;
+  align-items: start;
+  padding: 13px 13px 12px 16px;
+  border-radius: var(--r2);
+  border: 1px solid var(--glass-brd);
+  background: var(--glass-2);
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    transform var(--t1) var(--ease),
+    border-color var(--t1) var(--ease),
+    background var(--t1) var(--ease),
+    box-shadow var(--t2) var(--ease);
+}
+.subj-card::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: var(--sc, var(--cyan));
+  opacity: .35;
+  transition: opacity var(--t1) var(--ease);
+}
+.subj-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--glass-brd-2);
+  background: rgba(30, 38, 76, .7);
+}
+.subj-card:hover::before { opacity: .7; }
+.subj-card.active {
+  border-color: var(--sc, var(--cyan));
+  background: rgba(30, 38, 76, .82);
+  box-shadow: 0 0 20px rgba(34, 211, 238, .2);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--sc, #22d3ee) 34%, transparent);
+}
+.subj-card.active::before { opacity: 1; }
+
+.subj-name {
+  grid-area: name;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.subj-meta {
+  grid-area: meta;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  font-size: 11px;
+  color: var(--text-faint);
+}
+.subj-meta .code {
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--glass-brd);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: .06em;
+  color: var(--text-dim);
+}
+.subj-check {
+  grid-area: check;
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--sc, var(--cyan));
+  color: var(--on-accent);
+  opacity: 0;
+  transform: scale(.5);
+  transition: opacity var(--t1) var(--ease), transform var(--t1) var(--ease-spring);
+}
+.subj-check .ic { width: 13px; height: 13px; }
+.subj-card.active .subj-check { opacity: 1; transform: scale(1); }
+
+.subj-edit {
+  grid-area: edit;
+  justify-self: end;
+  align-self: end;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--glass-brd);
+  color: var(--text-faint);
+  transition: color var(--t1) var(--ease), border-color var(--t1) var(--ease), background var(--t1) var(--ease);
+}
+.subj-edit .ic { width: 14px; height: 14px; }
+.subj-edit:hover {
+  color: var(--cyan);
+  border-color: rgba(34, 211, 238, .4);
+  background: rgba(34, 211, 238, .1);
+}
+
+.subj-new {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 11px 16px;
+  border-radius: var(--r2);
+  border: 1px dashed var(--glass-brd-2);
+  color: var(--text-dim);
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: color var(--t1) var(--ease), border-color var(--t1) var(--ease), background var(--t1) var(--ease);
+}
+.subj-new .ic { width: 16px; height: 16px; }
+.subj-new:hover:not(:disabled) {
+  color: var(--cyan);
+  border-color: rgba(34, 211, 238, .5);
+  background: rgba(34, 211, 238, .07);
+}
+.subj-new:disabled { opacity: .4; }
+
+/* ---------- Режимы ---------- */
+.modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.mode-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "name num" "meta meta";
+  gap: 4px 10px;
+  align-items: center;
+  padding: 13px 14px;
+  border-radius: var(--r2);
+  border: 1px solid var(--glass-brd);
+  background: var(--glass-2);
+  text-align: left;
+  overflow: hidden;
+  transition:
+    transform var(--t1) var(--ease),
+    border-color var(--t1) var(--ease),
+    background var(--t1) var(--ease),
+    box-shadow var(--t2) var(--ease);
+}
+.mode-card::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: var(--grad-brand);
+  opacity: 0;
+  transition: opacity var(--t1) var(--ease);
+}
+.mode-card:hover { transform: translateY(-2px); border-color: var(--glass-brd-2); }
+.mode-card.active {
+  border-color: rgba(34, 211, 238, .5);
+  background: rgba(34, 211, 238, .09);
+  box-shadow: var(--glow-cyan);
+}
+.mode-card.active::before { opacity: 1; }
+.mode-name { grid-area: name; font-size: 13.5px; font-weight: 700; }
+.mode-num {
+  grid-area: num;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--text-dim);
+  transition: color var(--t1) var(--ease);
+}
+.mode-card.active .mode-num { color: var(--cyan); }
+.mode-meta {
+  grid-area: meta;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: .1em;
+  color: var(--text-faint);
+}
+
+/* ---------- Сводка конфигурации и примечание о ключе ---------- */
+.cfg-summary {
+  margin: 20px 0 12px;
+  padding: 10px 13px;
+  border-left: 2px solid rgba(34, 211, 238, .55);
+  border-radius: 0 var(--r1) var(--r1) 0;
+  background: rgba(34, 211, 238, .06);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+.key-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 15px;
+  border-top: 1px solid var(--glass-brd);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-faint);
+}
+.key-note .ic { width: 17px; height: 17px; margin-top: 1px; color: var(--cyan); }
+.key-note b { color: var(--text-dim); font-weight: 700; }
+
+/* ============================================================
+   ТЕМЫ
+   ============================================================ */
+.topics-wrap { padding: 2px 0; }
+.topics { display: flex; flex-wrap: wrap; gap: 9px; }
+.topic-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border-radius: var(--pill);
+  border: 1px solid var(--glass-brd);
+  background: var(--glass-2);
+  font-size: 12.5px;
+  color: var(--text-dim);
+  transition: transform var(--t1) var(--ease), border-color var(--t1) var(--ease);
+}
+.topic-chip:hover {
+  transform: translateY(-2px);
+  border-color: var(--tc, var(--cyan));
+}
+.topic-chip i {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--tc, var(--cyan));
+  box-shadow: 0 0 9px var(--tc, var(--cyan));
+}
+.topic-chip b {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: var(--pill);
+  background: rgba(148, 170, 255, .12);
+  color: var(--text);
+}
+
+/* ============================================================
+   ПРАВИЛА
+   ============================================================ */
+.rules { padding: 22px; }
+.rules-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.rule {
+  padding: 15px 16px;
+  border-radius: var(--r2);
+  border: 1px solid var(--glass-brd);
+  background: rgba(148, 170, 255, .04);
+}
+.rule-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.rule-head .ic { width: 17px; height: 17px; color: var(--cyan); }
+.rule:nth-child(2) .rule-head .ic { color: var(--amber); }
+.rule:nth-child(3) .rule-head .ic { color: var(--magenta); }
+.rule:nth-child(4) .rule-head .ic { color: var(--green); }
+.rule p { font-size: 12.5px; line-height: 1.6; color: var(--text-faint); }
+
+.rules-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--glass-brd);
+  font-size: 12px;
+  color: var(--text-faint);
+}
+.rules-keys span { display: inline-flex; align-items: center; gap: 7px; }
+
+/* ============================================================
+   ИСТОРИЯ ПОПЫТОК
+   ============================================================ */
+.hist { padding: 22px; }
+.hist-best {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  padding: 6px 13px;
+  border-radius: var(--pill);
+  border: 1px solid rgba(52, 211, 153, .38);
+  background: rgba(52, 211, 153, .1);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: #a7f3d0;
+}
+.hist-list { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+
+.hist-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 108px 62px 58px 78px 66px;
+  grid-template-areas: "date subj mode score frac time to";
+  gap: 10px;
+  align-items: center;
+  padding: 11px 14px;
+  border-radius: var(--r1);
+  border: 1px solid var(--glass-brd);
+  background: rgba(148, 170, 255, .04);
+  transition: border-color var(--t1) var(--ease), background var(--t1) var(--ease);
+}
+.hist-row:hover {
+  border-color: var(--glass-brd-2);
+  background: rgba(148, 170, 255, .08);
+}
+.h-date {
+  grid-area: date;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+.h-subj {
+  grid-area: subj;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.h-subj::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--sc, var(--cyan));
+  box-shadow: 0 0 8px var(--sc, var(--cyan));
+}
+.h-mode {
+  grid-area: mode;
+  justify-self: start;
+  padding: 3px 9px;
+  border-radius: var(--pill);
+  border: 1px solid var(--glass-brd);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.h-mode.adv {
+  border-color: rgba(139, 92, 246, .4);
+  background: rgba(139, 92, 246, .12);
+  color: #cbb6ff;
+}
+.h-mode.retry {
+  border-color: rgba(251, 191, 36, .4);
+  background: rgba(251, 191, 36, .12);
+  color: #ffd9a1;
+}
+.h-score {
+  grid-area: score;
+  justify-self: end;
+  padding: 3px 9px;
+  border-radius: 7px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  background: rgba(148, 170, 255, .08);
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.h-frac {
+  grid-area: frac;
+  justify-self: end;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.h-time {
+  grid-area: time;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-faint);
+}
+.h-time .ic { width: 13px; height: 13px; }
+.h-to {
+  grid-area: to;
+  justify-self: end;
+  padding: 3px 8px;
+  border-radius: var(--pill);
+  border: 1px solid rgba(255, 77, 109, .4);
+  background: rgba(255, 77, 109, .12);
+  font-size: 10px;
+  font-weight: 700;
+  color: #ffb3c0;
+  white-space: nowrap;
+}
+.h-to:empty { display: none; }
+
+.hist-empty {
+  margin-top: 16px;
+  padding: 30px 20px;
+  text-align: center;
+  border: 1px dashed var(--glass-brd-2);
+  border-radius: var(--r2);
+  background: rgba(148, 170, 255, .03);
+  color: var(--text-faint);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.hist-empty .ic { width: 30px; height: 30px; margin-bottom: 10px; opacity: .5; }
+
+/* ============================================================
+   АДАПТИВ
+   ============================================================ */
+@media (min-width: 981px) {
+  /* Билет остаётся на виду, пока прокручивается настройка */
+  .ticket-col {
+    position: sticky;
+    top: calc(var(--topbar-h) + 20px);
+  }
+}
+
+@media (max-width: 980px) {
+  .start-grid { grid-template-columns: minmax(0, 1fr); }
+  .hist-row {
+    grid-template-columns: 88px minmax(0, 1fr) 100px 58px 54px 72px 60px;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 760px) {
+  /* Билет складывается вертикально: перфорация становится
+     горизонтальной, отверстия переезжают на корешок */
+  .ticket { grid-template-columns: minmax(0, 1fr); }
+  .ticket::before,
+  .ticket::after { display: none; }
+  .ticket-stub {
+    border-left: 0;
+    border-top: 2px dashed rgba(148, 170, 255, .3);
+    padding: 18px;
+  }
+  .ticket-stub::before,
+  .ticket-stub::after {
+    content: '';
+    position: absolute;
+    top: -9px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--bg0);
+    box-shadow: inset 0 0 0 1px rgba(148, 170, 255, .16);
+  }
+  .ticket-stub::before { left: -9px; }
+  .ticket-stub::after { right: -9px; }
+  .ticket-go { max-width: 320px; }
+
+  .hist-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "subj score"
+      "date frac"
+      "mode time";
+    gap: 5px 12px;
+    padding: 12px 13px;
+  }
+  .h-mode, .h-time, .h-frac, .h-score { justify-self: end; }
+  .h-subj { font-size: 13.5px; }
+  .h-to {
+    grid-area: auto;
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: 2px;
+  }
+  .hist-best { margin-left: 0; }
+}
+
+@media (max-width: 560px) {
+  .hero-lead { font-size: 14.5px; }
+  .hero-fact { font-size: 11.5px; padding: 6px 11px; }
+  .ticket-main { padding: 18px 16px 16px; }
+  .ticket-main::before { left: 16px; right: 16px; }
+  .ticket-top { align-items: flex-start; }
+  .ticket-label { max-width: 60%; line-height: 1.5; }
+  .settings, .rules, .hist { padding: 17px 15px; }
+  .rules-grid { gap: 12px; }
+  .stub-num { font-size: 26px; }
+  .t-row b { font-size: 14px; }
+  #t-count { font-size: 16px; }
+}

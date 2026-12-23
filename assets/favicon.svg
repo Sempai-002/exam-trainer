@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Тёмный фон, совпадающий с --bg1 из base.css -->
+  <rect width="64" height="64" rx="16" fill="#0a0d20"/>
+  
+  <!-- Галочка (символ правильного ответа/зачёта) с фирменным градиентом -->
+  <path d="M20 32L28 40L44 24" stroke="url(#brand-grad)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  
+  <defs>
+    <linearGradient id="brand-grad" x1="20" y1="24" x2="44" y2="40" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+</svg>

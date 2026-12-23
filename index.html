@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Экзамен-тренажёр · банк вопросов и работа над ошибками</title>
+<meta name="description" content="Локальный тренажёр по Интернет-технологиям, Программной инженерии и Проектированию ИС: случайный билет, таймер, разбор ответов и раунды работы над ошибками. Данные хранятся только в этом браузере.">
+<meta name="theme-color" content="#04050e">
+<meta name="color-scheme" content="dark">
+
+<!-- CSP: только локальные скрипты и стили, шрифты с CDN, никаких
+     сетевых запросов из приложения. Схема file: разрешена, чтобы
+     работал и двойной клик по index.html, и запуск через start.bat. -->
+<meta http-equiv="Content-Security-Policy" content="
+  default-src 'self' file:;
+  script-src 'self' file:;
+  style-src 'self' 'unsafe-inline' file: https://fonts.googleapis.com;
+  font-src 'self' data: file: https://fonts.gstatic.com;
+  img-src 'self' data: file:;
+  connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com;
+  object-src 'none';
+  base-uri 'self';
+  form-action 'self';
+">
+
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+<!-- Стили: порядок обязателен — каждый следующий уточняет предыдущий -->
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/start.css">
+<link rel="stylesheet" href="css/quiz.css">
+<link rel="stylesheet" href="css/results.css">
+<link rel="stylesheet" href="css/editor.css">
+</head>
+
+<body data-screen="start">
+
+<!-- Фоновые слои: aurora (z0) → canvas-сеть (z1) → зерно (z2) -->
+<div class="aurora" aria-hidden="true"></div>
+<canvas id="net" aria-hidden="true"></canvas>
+<div class="grain" aria-hidden="true"></div>
+
+<a class="skip" href="#app">К содержимому</a>
+
+<!-- ============================================================
+     ШАПКА
+     ============================================================ -->
+<header id="topbar" class="topbar">
+  <div class="topbar-in">
+
+    <button id="brand-home" class="brand" type="button" aria-label="На главную">
+      <span class="brand-mark"><span class="i" data-ic="book"></span></span>
+      <span class="brand-text"><b>Экзамен</b><i>тренажёр</i></span>
+    </button>
+
+    <span id="top-badge">БАНК · 3 ПРЕДМЕТА</span>
+    <span class="spacer"></span>
+    <span id="top-progress">01/30</span>
+
+    <!-- Таймер: r = 15.5 → длина окружности 97.389 (CONFIG.RING.timer).
+         quiz.js пишет только strokeDashoffset, dasharray задан в quiz.css -->
+    <div id="timer-chip" class="timer-chip">
+      <svg class="tring" viewBox="0 0 36 36" aria-hidden="true">
+        <circle class="tring-bg" cx="18" cy="18" r="15.5"/>
+        <circle id="tring-fg" class="tring-fg" cx="18" cy="18" r="15.5"/>
+      </svg>
+      <span id="timer-text">30:00</span>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="sound-btn" class="icon-btn" type="button" aria-label="Выключить звук"></button>
+
+      <button id="user-chip" class="user-chip hidden" type="button" aria-label="Настройки профиля">
+        <span id="user-dot" class="user-dot"></span>
+        <span id="user-name" class="user-name"></span>
+      </button>
+
+      <button id="logout-btn" class="icon-btn" type="button" aria-label="Выйти из профиля" title="Выйти из профиля">
+        <span class="i" data-ic="logout"></span>
+      </button>
+    </div>
+
+  </div>
+</header>
+
+<noscript>
+  <div class="panel" style="max-width:620px;margin:120px auto;padding:24px">
+    <h2 class="panel-title">Нужен JavaScript</h2>
+    <p class="screen-sub">Тренажёр целиком работает в браузере: билеты, таймер, разбор и редактор банка — всё на JavaScript. Включите его в настройках браузера и обновите страницу.</p>
+  </div>
+</noscript>
+
+<main id="app" class="main">
+
+  <!-- ============================================================
+       ЭКРАН 1 · СТАРТ
+       ============================================================ -->
+  <section id="screen-start" class="screen" tabindex="-1" aria-label="Настройка билета">
+
+    <div class="hero">
+      <span id="overline" class="overline">ТРЕНАЖЁР · ПК-10 · 154 ВОПРОСА · ОФИЦИАЛЬНЫЙ КЛЮЧ</span>
+      <h1 id="subj-title" class="hero-title">Интернет-технологии</h1>
+      <p id="lead-text" class="hero-lead">Билет по предмету «<b>Интернет-технологии</b>»: <b>30 вопросов</b> и <b>30:00</b> на всё. Вопросы и варианты перемешиваются при каждом запуске.</p>
+      <div class="hero-facts">
+        <span class="hero-fact"><span class="i" data-ic="target"></span><b id="hs-count">30</b>&nbsp;вопросов в билете</span>
+        <span class="hero-fact"><span class="i" data-ic="clock"></span><b id="hs-time">30:00</b>&nbsp;на весь билет</span>
+        <span class="hero-fact"><span class="i" data-ic="shield"></span>Данные только в этом браузере</span>
+        <span class="hero-fact"><span class="i" data-ic="lock"></span>Работает без интернета</span>
+      </div>
+    </div>
+
+    <div class="start-grid">
+
+      <!-- Билет с отрывным корешком -->
+      <div class="ticket-col">
+        <div id="ticket" class="ticket">
+          <div class="ticket-main">
+            <div class="ticket-top">
+              <span class="ticket-label">Экзаменационный билет</span>
+              <span id="t-stamp" class="ticket-stamp">ПК-10</span>
+            </div>
+            <h2 id="t-title" class="ticket-title">Интернет-технологии</h2>
+            <div class="ticket-rows">
+              <div class="t-row"><span>Вопросов</span><b id="t-count">30 <i>/ 154</i></b></div>
+              <div class="t-row"><span>Время</span><b id="t-time">30:00</b></div>
+              <div class="t-row"><span>Режим</span><b id="t-mode">Стандартный</b></div>
+              <div class="t-row"><span>Ответы</span><b id="t-fb">выключен</b></div>
+            </div>
+            <div class="ticket-bars" aria-hidden="true"></div>
+            <span class="ticket-serial">Серия IT · локальный банк</span>
+          </div>
+          <div class="ticket-stub">
+            <span class="stub-label">Попытка</span>
+            <b id="t-attempt" class="stub-num">#1</b>
+            <button id="start-btn" class="btn primary ticket-go" type="button">
+              <span class="i" data-ic="play"></span><span>Начать тест</span>
+            </button>
+            <span class="stub-hint">Билет соберётся случайно</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Настройка билета -->
+      <div class="panel settings">
+        <div class="panel-head"><span class="panel-title">Настройка билета</span></div>
+
+        <div class="set-block">
+          <span class="set-label">Предмет</span>
+          <div id="subjects" class="subjects" role="radiogroup" aria-label="Предмет"></div>
+        </div>
+
+        <div class="set-block">
+          <span class="set-label">Режим</span>
+          <div class="modes" role="radiogroup" aria-label="Режим">
+            <button id="mode-std" class="mode-card active" type="button" role="radio" aria-checked="true">
+              <span class="mode-name">Стандартный</span>
+              <b id="std-num" class="mode-num">30</b>
+              <span id="std-meta" class="mode-meta">30 ВОПРОСОВ · 30:00</span>
+            </button>
+            <button id="mode-adv" class="mode-card" type="button" role="radio" aria-checked="false">
+              <span class="mode-name">Марафон</span>
+              <b id="adv-num" class="mode-num">154</b>
+              <span id="adv-meta" class="mode-meta">154 ВОПРОСА · 2:34:00</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="set-block">
+          <label class="switch">
+            <input type="checkbox" id="fb-switch">
+            <span class="switch-track"><span class="switch-knob"></span></span>
+            <span class="switch-text">Показывать ответы сразу</span>
+          </label>
+          <p class="set-hint">Включено — верный ответ подсвечивается сразу после выбора и фиксируется. Выключено — все ответы откроются в разборе после финиша.</p>
+        </div>
+
+        <p id="cfg-summary" class="cfg-summary">Интернет-технологии · 30 вопросов · 30:00 · ответы в разборе после теста</p>
+
+        <button id="settings-start" class="btn primary wide" type="button">
+          <span class="i" data-ic="play"></span><span>Запустить билет</span>
+        </button>
+
+        <div id="key-note" class="key-note"></div>
+      </div>
+
+    </div>
+
+    <div id="topics-wrap" class="topics-wrap" style="display:none">
+      <span class="set-label">Темы банка</span>
+      <div id="topics" class="topics"></div>
+    </div>
+
+    <!-- Правила -->
+    <div class="panel rules">
+      <div class="panel-head"><span class="panel-title">Как устроен тренажёр</span></div>
+      <div class="rules-grid">
+        <div class="rule">
+          <div class="rule-head"><span class="i" data-ic="target"></span>Случайный билет</div>
+          <p>Вопросы и варианты ответов перемешиваются при каждом запуске, ключ пересчитывается под новый порядок. Заучить расположение ответов не получится.</p>
+        </div>
+        <div class="rule">
+          <div class="rule-head"><span class="i" data-ic="clock"></span>Минута на вопрос</div>
+          <p>Таймер идёт непрерывно и не останавливается при переходе между вопросами. За пять минут и за минуту до конца придёт предупреждение, по истечении тест завершится сам.</p>
+        </div>
+        <div class="rule">
+          <div class="rule-head"><span class="i" data-ic="refresh"></span>Работа над ошибками</div>
+          <p>После финиша можно прогнать только неверные и пропущенные вопросы — и так раунд за раундом, пока ошибок не останется ноль. Цепочка раундов видна в результате.</p>
+        </div>
+        <div class="rule">
+          <div class="rule-head"><span class="i" data-ic="sliders"></span>Свой банк</div>
+          <p>Редактор добавляет, меняет и удаляет вопросы, ищет и фильтрует их. Импорт и экспорт JSON переносят банк между компьютерами, встроенные предметы можно сбросить к эталону.</p>
+        </div>
+      </div>
+      <div class="rules-keys">
+        <span><kbd>1</kbd>–<kbd>9</kbd> выбор варианта</span>
+        <span><kbd>←</kbd><kbd>→</kbd> назад и вперёд</span>
+        <span><kbd>Enter</kbd> далее</span>
+        <span><kbd>Esc</kbd> на главную из разбора и редактора</span>
+      </div>
+    </div>
+
+    <!-- История попыток -->
+    <div class="panel hist">
+      <div class="panel-head">
+        <span class="panel-title">История попыток</span>
+        <span id="hist-best" class="hist-best" style="display:none"></span>
+      </div>
+      <div id="hist-list" class="hist-list"></div>
+      <div id="hist-empty" class="hist-empty">
+        <span class="i" data-ic="clock"></span>
+        <p>Пока ни одной попытки. Запустите билет — результат появится здесь и сохранится в этом браузере.</p>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ============================================================
+       ЭКРАН 2 · ТЕСТ
+       ============================================================ -->
+  <section id="screen-quiz" class="screen hidden" tabindex="-1" aria-label="Тест">
+
+    <div id="timebar"><div id="timebar-fill"></div></div>
+
+    <div class="quiz-grid">
+      <div class="quiz-main">
+        <article id="qcard" class="qcard panel"></article>
+        <div class="quiz-hints">
+          <span><kbd>1</kbd>–<kbd>9</kbd> выбор варианта</span>
+          <span><kbd>←</kbd><kbd>→</kbd> навигация</span>
+          <span><kbd>Enter</kbd> далее</span>
+        </div>
+      </div>
+
+      <aside class="quiz-side panel">
+        <div class="panel-head">
+          <span class="panel-title">Карта билета</span>
+          <span id="side-count">0/30</span>
+        </div>
+        <div class="side-progress"><div id="side-bar"></div></div>
+        <div id="side-status" class="side-status"></div>
+        <div id="qmap" class="qmap" role="group" aria-label="Вопросы билета"></div>
+        <div id="legend" class="legend"></div>
+        <button id="finish-early" class="btn ghost small wide" type="button">
+          <span class="i" data-ic="flag"></span><span>Завершить досрочно</span>
+        </button>
+      </aside>
+    </div>
+
+  </section>
+
+  <!-- ============================================================
+       ЭКРАН 3 · РЕЗУЛЬТАТ
+       ============================================================ -->
+  <section id="screen-result" class="screen hidden" tabindex="-1" aria-label="Результат">
+
+    <div id="res-banner" class="res-banner"></div>
+
+    <div class="res-top">
+      <div class="ring-wrap">
+        <div class="ring-stage">
+          <!-- r = 84 → 2πr = 527.788 (CONFIG.RING.result).
+               results.js выбирает градиент по оценке и пишет strokeDashoffset -->
+          <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
+            <defs>
+              <linearGradient id="rgGreen" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="200" y2="200">
+                <stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#22d3ee"/>
+              </linearGradient>
+              <linearGradient id="rgCyan" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="200" y2="200">
+                <stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#5b8cff"/>
+              </linearGradient>
+              <linearGradient id="rgAmber" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="200" y2="200">
+                <stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#fb5e7e"/>
+              </linearGradient>
+              <linearGradient id="rgRed" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="200" y2="200">
+                <stop offset="0" stop-color="#ff4d6d"/><stop offset="1" stop-color="#e858d6"/>
+              </linearGradient>
+            </defs>
+            <circle class="ring-dots" cx="100" cy="100" r="68"/>
+            <circle class="ring-bg" cx="100" cy="100" r="84"/>
+            <circle id="ring-fg" class="ring-fg" cx="100" cy="100" r="84" stroke="url(#rgCyan)"/>
+          </svg>
+          <div class="ring-center">
+            <b id="res-pct">0%</b>
+            <span>результат</span>
+          </div>
+        </div>
+        <div id="stamp" class="stamp"></div>
+      </div>
+
+      <div class="res-info">
+        <span class="overline">Итог билета</span>
+        <h2 class="screen-title">Результат теста</h2>
+        <div id="res-grade" class="grade-chip"></div>
+        <p id="res-sub" class="res-sub"></p>
+        <div id="chain" class="chain" style="display:none"></div>
+        <div class="res-actions">
+          <button id="retry-btn" class="btn primary finish" type="button" style="display:none">
+            <span class="i" data-ic="refresh"></span><span class="rb-label">Работа над ошибками</span>
+          </button>
+          <button id="restart-btn" class="btn primary" type="button">
+            <span class="i" data-ic="play"></span><span>Пройти ещё раз</span>
+          </button>
+          <button id="home-btn" class="btn ghost" type="button">
+            <span class="i" data-ic="home"></span><span>На главную</span>
+          </button>
+        </div>
+        <p id="res-note" class="res-note"></p>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat ok">
+        <span class="stat-ic"><span class="i" data-ic="check"></span></span>
+        <span class="stat-label">Верно</span>
+        <b id="st-correct">0</b>
+      </div>
+      <div class="stat bad">
+        <span class="stat-ic"><span class="i" data-ic="x"></span></span>
+        <span class="stat-label">Ошибки</span>
+        <b id="st-wrong">0</b>
+      </div>
+      <div class="stat skip">
+        <span class="stat-ic"><span class="i" data-ic="minus"></span></span>
+        <span class="stat-label">Без ответа</span>
+        <b id="st-skip">0</b>
+      </div>
+      <div class="stat time">
+        <span class="stat-ic"><span class="i" data-ic="clock"></span></span>
+        <span class="stat-label">Затрачено</span>
+        <b id="st-time">00:00</b>
+      </div>
+    </div>
+
+    <div class="review panel">
+      <div class="panel-head">
+        <span class="panel-title">Разбор билета</span>
+        <div id="filters" class="filters"></div>
+        <button id="expand-all" class="btn ghost small" type="button">Раскрыть все</button>
+      </div>
+      <div id="review-list" class="review-list"></div>
+    </div>
+
+  </section>
+
+  <!-- ============================================================
+       ЭКРАН 4 · РЕДАКТОР БАНКА
+       ============================================================ -->
+  <section id="screen-editor" class="screen hidden" tabindex="-1" aria-label="Редактор банка">
+
+    <div class="screen-head">
+      <div class="screen-head-main">
+        <span class="overline">Редактор банка</span>
+        <h2 class="screen-title">Вопросы предмета</h2>
+        <p class="screen-sub">Добавляйте и правьте вопросы, отмечайте верные варианты галочкой. Изменения сохраняются в этом браузере сразу.</p>
+      </div>
+      <div class="screen-actions">
+        <button id="ed-back" class="btn ghost" type="button">
+          <span class="i" data-ic="home"></span><span>На главную</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="panel ed-panel">
+      <div class="ed-subjrow">
+        <span id="ed-dot" class="ed-dot"></span>
+        <select id="ed-subj" class="ed-subj" aria-label="Предмет редактора"></select>
+        <button id="ed-settings" class="btn ghost small" type="button">
+          <span class="i" data-ic="sliders"></span><span>Настройки</span>
+        </button>
+        <button id="ed-new-subj" class="btn ghost small" type="button">
+          <span class="i" data-ic="plus"></span><span>Новый</span>
+        </button>
+        <span class="spacer"></span>
+        <button id="ed-reset" class="btn ghost small" type="button">
+          <span class="i" data-ic="refresh"></span><span>Сбросить к эталону</span>
+        </button>
+        <button id="ed-del-subj" class="btn ghost small ed-danger" type="button">
+          <span class="i" data-ic="trash"></span><span>Удалить предмет</span>
+        </button>
+      </div>
+
+      <hr class="divider">
+
+      <div class="ed-actions">
+        <button id="ed-add" class="btn primary" type="button">
+          <span class="i" data-ic="plus"></span><span>Добавить вопрос</span>
+        </button>
+        <button id="ed-import" class="btn ghost" type="button">
+          <span class="i" data-ic="upload"></span><span>Импорт JSON</span>
+        </button>
+        <button id="ed-export" class="btn ghost" type="button">
+          <span class="i" data-ic="download"></span><span>Экспорт JSON</span>
+        </button>
+        <input id="ed-file" class="hidden" type="file" accept=".json,application/json" aria-hidden="true" tabindex="-1">
+      </div>
+    </div>
+
+    <div class="ed-toolbar">
+      <div class="ed-toolrow">
+        <div class="ed-search-wrap">
+          <span class="i" data-ic="search"></span>
+          <input id="ed-search" type="search" maxlength="200" autocomplete="off"
+                 placeholder="Поиск по вопросам и вариантам…" aria-label="Поиск по банку">
+        </div>
+        <select id="ed-sort" class="ed-sort" aria-label="Сортировка">
+          <option value="num">По номеру ↑</option>
+          <option value="numdesc">По номеру ↓</option>
+          <option value="text">По алфавиту</option>
+        </select>
+      </div>
+
+      <div class="ed-toolrow ed-toolrow-sub">
+        <div id="ed-filters" class="ed-filters"></div>
+        <button id="ed-sel-all" class="btn ghost small" type="button">Выбрать все</button>
+        <span id="ed-count" class="ed-count"></span>
+      </div>
+
+      <!-- Массовые операции: внутри липкой панели, доступны на любой глубине -->
+      <div id="ed-bulk" class="ed-bulk">
+        <div class="ed-bulk-in">
+          <span id="ed-bulk-n" class="ed-bulk-n"></span>
+          <button id="ed-sel-none" class="btn ghost small" type="button">Снять выделение</button>
+          <span class="spacer"></span>
+          <button id="ed-bulk-del" class="btn dangerbtn small" type="button">
+            <span class="i" data-ic="trash"></span><span>Удалить выбранные</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="elist" class="elist"></div>
+
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <b>Экзамен-тренажёр · версия 4.0</b>
+    <span>Профиль, банк вопросов и история попыток хранятся в localStorage этого браузера. Ничего не отправляется в сеть.</span>
+    <span class="foot-keys"><kbd>Esc</kbd> на главную из разбора и редактора</span>
+  </div>
+</footer>
+
+<!-- ============================================================
+     МОДАЛКА ПОДТВЕРЖДЕНИЯ (ui.js)
+     ============================================================ -->
+<div id="modal" class="modal-wrap hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal">
+    <h3 id="modal-title" class="modal-title"></h3>
+    <p id="modal-text" class="modal-text"></p>
+    <div class="modal-actions">
+      <button id="modal-cancel" class="btn ghost" type="button">Отмена</button>
+      <button id="modal-ok" class="btn primary finish" type="button">Подтвердить</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     МОДАЛКА ПРЕДМЕТА (subjects.js)
+     ============================================================ -->
+<div id="smodal" class="modal-wrap hidden" role="dialog" aria-modal="true" aria-labelledby="sm-title">
+  <div class="modal">
+    <div class="modal-head">
+      <span class="modal-badge"><span class="i" data-ic="palette"></span></span>
+      <h3 id="sm-title" class="modal-title">Новый предмет</h3>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="sm-name">Название предмета</label>
+      <input id="sm-name" type="text" maxlength="80" autocomplete="off" placeholder="Например, Интернет-технологии">
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="sm-code">Код / компетенция</label>
+      <input id="sm-code" type="text" maxlength="16" autocomplete="off" placeholder="ПК-10">
+    </div>
+
+    <div class="field">
+      <span class="field-label">Цвет предмета</span>
+      <div id="sm-colors" class="swatches"></div>
+    </div>
+
+    <div class="modal-actions">
+      <button id="sm-cancel" class="btn ghost" type="button">Отмена</button>
+      <button id="sm-save" class="btn primary" type="button">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     PIN-ЗАМОК (app.js) — не modal-wrap: ui.js его не закрывает
+     ============================================================ -->
+<div id="pinlock" class="pinlock hidden" role="dialog" aria-modal="true" aria-labelledby="pin-title">
+  <div id="pin-card" class="pin-card">
+    <span class="pin-badge"><span class="i" data-ic="lock"></span></span>
+    <h2 id="pin-title" class="pin-title">Профиль защищён</h2>
+    <p class="pin-sub">Введите PIN профиля <b id="pin-name"></b></p>
+    <form id="pin-form" novalidate>
+      <input id="pin-input" class="pin-input" type="password" inputmode="numeric"
+             autocomplete="off" maxlength="8" aria-label="PIN профиля">
+      <p id="pin-err" class="pin-err" role="alert"></p>
+      <button id="pin-ok" class="btn primary" type="submit">Разблокировать</button>
+    </form>
+    <button id="pin-forgot" class="btn ghost small" type="button">Забыли PIN?</button>
+  </div>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+
+<!-- ============================================================
+     СКРИПТЫ — строгий порядок зависимостей, без import/export.
+     app.js подключается последним и запускает приложение сам.
+     ============================================================ -->
+<script src="js/config.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/icons.js"></script>
+
+<script src="data/bank-it.js"></script>
+<script src="data/bank-se.js"></script>
+<script src="data/bank-pis.js"></script>
+
+<script src="js/storage.js"></script>
+<script src="js/state.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/subjects.js"></script>
+<script src="js/quiz.js"></script>
+<script src="js/results.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/background.js"></script>
+<script src="js/app.js"></script>
+
+</body>
+</html>

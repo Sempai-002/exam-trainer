@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Профиль · Экзамен-тренажёр</title>
+<meta name="description" content="Локальный профиль тренажёра: имя, группа, цвет аватара и необязательный PIN. Всё хранится только в этом браузере, ничего не отправляется в сеть.">
+<meta name="theme-color" content="#04050e">
+<meta name="color-scheme" content="dark">
+
+<!-- CSP: только локальные скрипты и стили, шрифты с CDN.
+     Схема file: разрешена — работает и двойной клик, и start.bat. -->
+<meta http-equiv="Content-Security-Policy" content="
+  default-src 'self' file:;
+  script-src 'self' file:;
+  style-src 'self' 'unsafe-inline' file: https://fonts.googleapis.com;
+  font-src 'self' data: file: https://fonts.gstatic.com;
+  img-src 'self' data: file:;
+  connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com;
+  object-src 'none';
+  base-uri 'self';
+  form-action 'self';
+">
+
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+<!-- Стили: порядок обязателен -->
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/register.css">
+</head>
+
+<body>
+
+<!-- Фоновые слои: aurora (z0) → canvas-сеть (z1) → зерно (z2) -->
+<div class="aurora" aria-hidden="true"></div>
+<canvas id="net" aria-hidden="true"></canvas>
+<div class="grain" aria-hidden="true"></div>
+
+<a class="skip" href="#app">К содержимому</a>
+
+<!-- ============================================================
+     ШАПКА (облегчённая: бренд + звук)
+     ============================================================ -->
+<header id="topbar" class="topbar">
+  <div class="topbar-in">
+
+    <div class="brand">
+      <span class="brand-mark"><span class="i" data-ic="book"></span></span>
+      <span class="brand-text"><b>Экзамен</b><i>тренажёр</i></span>
+    </div>
+
+    <span class="spacer"></span>
+
+    <div class="topbar-actions">
+      <button id="sound-btn" class="icon-btn" type="button" aria-label="Выключить звук"></button>
+    </div>
+
+  </div>
+</header>
+
+<noscript>
+  <div class="panel" style="max-width:620px;margin:120px auto;padding:24px">
+    <h2 class="panel-title">Нужен JavaScript</h2>
+    <p class="screen-sub">Профиль создаётся и сохраняется прямо в браузере: без JavaScript страница не сможет ни проверить поля, ни записать данные. Включите его в настройках браузера и обновите страницу.</p>
+  </div>
+</noscript>
+
+<main id="app" class="main">
+  <div class="reg-wrap">
+
+    <!-- ============================================================
+         ГЕРОЙ: зачем профиль и где он живёт
+         ============================================================ -->
+    <section class="reg-hero" aria-label="О локальном профиле">
+      <span class="overline">Экзамен-тренажёр · локальный профиль</span>
+      <h1 id="reg-h1" class="reg-h1">Создайте профиль</h1>
+      <p id="reg-lead" class="reg-lead">Пара полей — и тренажёр ваш. Всё останется только на этом компьютере.</p>
+
+      <ul class="reg-facts">
+        <li class="reg-fact">
+          <span class="reg-fact-ic"><span class="i" data-ic="users"></span></span>
+          <div>
+            <b>Имя в истории</b>
+            <span>Каждая попытка подписывается вашим именем — удобно, если за компьютером занимаются по очереди.</span>
+          </div>
+        </li>
+        <li class="reg-fact">
+          <span class="reg-fact-ic"><span class="i" data-ic="shield"></span></span>
+          <div>
+            <b>Только на этом компьютере</b>
+            <span>Профиль, банк вопросов и результаты лежат в localStorage браузера. Ничего не отправляется в сеть.</span>
+          </div>
+        </li>
+        <li class="reg-fact">
+          <span class="reg-fact-ic"><span class="i" data-ic="lock"></span></span>
+          <div>
+            <b>PIN по желанию</b>
+            <span>Мягкая защита от любопытных: в хранилище попадает только SHA-256-хэш с солью, а не сам PIN.</span>
+          </div>
+        </li>
+        <li class="reg-fact">
+          <span class="reg-fact-ic"><span class="i" data-ic="palette"></span></span>
+          <div>
+            <b>Цвет профиля</b>
+            <span>Он появится в аватаре в шапке тренажёра — по нему видно, чья сессия открыта.</span>
+          </div>
+        </li>
+      </ul>
+
+      <p class="reg-privacy">
+        <span class="i" data-ic="shield"></span>
+        <span>Регистрация локальная: аккаунт существует только в этом браузере и не требует ни почты, ни пароля от чего-либо. Очистка данных сайта удалит профиль вместе с банком вопросов и историей попыток.</span>
+      </p>
+    </section>
+
+    <!-- ============================================================
+         КАРТОЧКА ПРОФИЛЯ
+         ============================================================ -->
+    <section id="reg-card" class="reg-card panel" aria-labelledby="reg-title">
+
+      <div class="reg-card-head">
+        <h2 id="reg-title" class="reg-title">Регистрация</h2>
+        <p id="reg-sub" class="reg-sub">Имя обязательно, остальное — по желанию</p>
+      </div>
+
+      <!-- Живой пропуск: обновляется на каждое нажатие клавиши -->
+      <div id="reg-preview" class="reg-preview">
+        <span id="reg-avatar" class="reg-avatar">?</span>
+        <div class="reg-pv-text">
+          <b id="reg-pv-name" class="reg-pv-name dim">Ваше имя</b>
+          <span id="reg-pv-group" class="reg-pv-group dim">группа не указана</span>
+        </div>
+        <span id="reg-pv-pin" class="reg-pv-pin hidden">
+          <span class="i" data-ic="lock"></span><span>PIN</span>
+        </span>
+      </div>
+
+      <form id="reg-form" novalidate>
+
+        <div class="field">
+          <div class="field-row">
+            <label class="field-label" for="reg-name">Имя</label>
+            <span id="reg-name-n" class="counter">0/40</span>
+          </div>
+          <input id="reg-name" type="text" maxlength="40" autocomplete="off"
+                 placeholder="Как вас зовут" aria-describedby="reg-name-n">
+        </div>
+
+        <div class="field">
+          <div class="field-row">
+            <label class="field-label" for="reg-group">Группа</label>
+            <span id="reg-group-n" class="counter">0/20</span>
+          </div>
+          <input id="reg-group" type="text" maxlength="20" autocomplete="off"
+                 placeholder="например, ИТ-21" aria-describedby="reg-group-n">
+        </div>
+
+        <div class="field">
+          <span class="field-label">Цвет профиля</span>
+          <!-- Свотчи рисует register.js из CONFIG.SUBJECT_COLORS -->
+          <div id="reg-colors" class="swatches"></div>
+        </div>
+
+        <div class="reg-pin-block">
+          <label class="switch">
+            <input type="checkbox" id="reg-pin-on">
+            <span class="switch-track"><span class="switch-knob"></span></span>
+            <span class="switch-text">Защитить профиль PIN-кодом</span>
+          </label>
+
+          <div id="pin-fields" class="pin-fields hidden">
+            <div class="pin-grid">
+              <div class="pin-field">
+                <label class="field-label" for="reg-pin">PIN</label>
+                <div class="pin-input-wrap">
+                  <input id="reg-pin" type="password" inputmode="numeric" maxlength="8"
+                         autocomplete="new-password" placeholder="••••" aria-describedby="pin-hint">
+                  <button id="reg-eye1" class="pin-eye" type="button"
+                          aria-pressed="false" aria-label="Показать PIN" title="Показать PIN"></button>
+                </div>
+              </div>
+              <div class="pin-field">
+                <label class="field-label" for="reg-pin2">Повтор PIN</label>
+                <div class="pin-input-wrap">
+                  <input id="reg-pin2" type="password" inputmode="numeric" maxlength="8"
+                         autocomplete="new-password" placeholder="••••" aria-describedby="pin-match">
+                  <button id="reg-eye2" class="pin-eye" type="button"
+                          aria-pressed="false" aria-label="Показать повтор PIN" title="Показать PIN"></button>
+                </div>
+              </div>
+            </div>
+            <p id="pin-hint" class="hint"></p>
+            <p id="pin-match" class="pin-match" role="status"></p>
+          </div>
+        </div>
+
+        <p id="reg-meta" class="reg-meta hidden"></p>
+
+        <div class="reg-actions">
+          <button id="reg-cancel" class="btn ghost hidden" type="button">
+            <span class="i" data-ic="arrowL"></span><span>Отмена</span>
+          </button>
+          <button id="reg-save" class="btn primary" type="submit">
+            <span class="i" data-ic="check"></span><span id="reg-save-label">Создать профиль</span>
+          </button>
+        </div>
+
+      </form>
+
+      <div id="reg-danger" class="reg-danger hidden">
+        <div class="reg-danger-text">
+          <b>Удаление профиля</b>
+          <span>Имя, группа и PIN будут удалены. Банк вопросов и история попыток останутся на месте.</span>
+        </div>
+        <button id="reg-delete" class="btn ghost small" type="button">
+          <span class="i" data-ic="trash"></span><span>Удалить профиль</span>
+        </button>
+      </div>
+
+      <p class="reg-note">
+        Профиль можно изменить в любой момент — клик по имени в шапке тренажёра. Банк вопросов и история попыток хранятся отдельно и от смены имени не пострадают.
+      </p>
+
+    </section>
+
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <b>Экзамен-тренажёр · версия 4.0</b>
+    <span>Профиль создаётся один раз и хранится только в этом браузере.</span>
+    <span class="foot-keys"><kbd>Esc</kbd> выйти из редактирования</span>
+  </div>
+</footer>
+
+<!-- ============================================================
+     МОДАЛКА ПОДТВЕРЖДЕНИЯ (ui.js): выход без сохранения,
+     удаление профиля
+     ============================================================ -->
+<div id="modal" class="modal-wrap hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal">
+    <h3 id="modal-title" class="modal-title"></h3>
+    <p id="modal-text" class="modal-text"></p>
+    <div class="modal-actions">
+      <button id="modal-cancel" class="btn ghost" type="button">Отмена</button>
+      <button id="modal-ok" class="btn primary finish" type="button">Подтвердить</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+
+<!-- ============================================================
+     СКРИПТЫ — строгий порядок зависимостей, без import/export.
+     Банки и state.js здесь не нужны: страница работает только
+     с профилем. register.js подключается последним и запускается сам.
+     ============================================================ -->
+<script src="js/config.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/background.js"></script>
+<script src="js/register.js"></script>
+
+</body>
+</html>
