@@ -1,37 +1,40 @@
 /* ============================================================
-   ЭКЗАМЕН-ТРЕНАЖЁР · css/base.css
-   ------------------------------------------------------------
-   Файл 18/30. Первый CSS в обоих HTML:
-   <link rel="stylesheet" href="css/base.css">
-   Фундамент визуального языка:
-   · токены: палитра (cyan / blue / violet / magenta + семантика),
-     стекло, градиенты, radii, тени, z-шкала, шрифты, тайминги;
-   · сброс и базовая типографика (Unbounded / Manrope /
-     JetBrains Mono c CDN; без сети — системные фолбэки);
-   · три фоновых слоя: .aurora (z0) → #net (z1) → .grain (z2),
-     контент выше (z10+); оттенки aurora = CONFIG.NET.hues;
-   · фирменные скроллбары (WebKit + Firefox), selection, focus;
-   · общие утилиты: .hidden .mono .dim .spacer .i .ic code kbd,
-     классы оценок .g-*, анимация .shake (PIN и регистрация).
-   Контракт разметки (сразу после <body> в обоих HTML):
-   <div class="aurora" aria-hidden="true"></div>
-   <canvas id="net" aria-hidden="true"></canvas>
-   <div class="grain" aria-hidden="true"></div>
-   Размер canvas-буфера синхронизирует background.js,
-   позиционирование — здесь.
-   Z-шкала: aurora 0 · net 1 · grain 2 · main 10 · topbar 50 ·
-   pinlock 80 · modal 100 · toast 120.
-   Общий брейкпоинт планшета — 980px (quiz.js двигает карту
-   вопросов по тому же порогу).
-   ============================================================ */
-
+ЭКЗАМЕН-ТРЕНАЖЁР · css/base.css  ·  редакция 2 (мобильная диета)
+------------------------------------------------------------
+Файл 18/30. Первый CSS в обоих HTML:
+<link rel="stylesheet" href="css/base.css">
+Фундамент визуального языка:
+· токены: палитра, стекло, градиенты, radii, тени, z-шкала,
+  шрифты, тайминги;
+· сброс и базовая типографика (Unbounded / Manrope /
+  JetBrains Mono c CDN; без сети — системные фолбэки);
+· три фоновых слоя: .aurora (z0) → #net (z1) → .grain (z2);
+· фирменные скроллбары, selection, focus;
+· общие утилиты: .hidden .mono .dim .spacer .i .ic code kbd,
+  классы оценок .g-*, анимация .shake.
+МОБИЛЬНАЯ ДИЕТА (≤980px) — этот файл закрывает весь CSS-пакет
+производительности, правки layout/components/editor не нужны:
+· backdrop-filter отключён у всех стеклянных поверхностей
+  селекторами body .x — специфичность (0,1,1) выше, чем у
+  .panel/.topbar/.toast (0,1,0) в более поздних файлах;
+· токены --glass / --glass-2 / --scrim становятся плотными,
+  чтобы без blur панели не просвечивали;
+· aurora статична (один слой, без will-change), grain скрыт;
+· бесконечные декоративные pulse погашены;
+· тени и свечения дешевле по радиусу;
+· фон body без background-attachment: fixed.
+Z-шкала: aurora 0 · net 1 · grain 2 · main 10 · topbar 50 ·
+pinlock 80 · modal 100 · toast 120.
+Общий брейкпоинт планшета — 980px (quiz.js и background.js
+ориентируются на тот же порог).
+============================================================ */
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;700;900&display=swap');
 
 /* ============================================================
    ТОКЕНЫ
    ============================================================ */
 :root {
-  color-scheme: dark; /* нативные select/checkbox/скроллбары — тёмные */
+  color-scheme: dark;
 
   /* ---------- Палитра предметов и фона ---------- */
   --cyan:    #22d3ee;
@@ -44,27 +47,26 @@
   --rose:    #fb5e7e;
   --red:     #ff4d6d;
 
-  /* Семантика */
   --ok:   var(--green);
   --warn: var(--amber);
   --bad:  var(--red);
   --info: var(--blue);
 
   /* ---------- Поверхности ---------- */
-  --bg0: #04050e;              /* страница */
-  --bg1: #0a0d20;              /* приподнятый слой */
-  --glass:    rgba(15, 19, 42, .66);   /* карточки */
-  --glass-2:  rgba(22, 28, 58, .55);   /* вложенные блоки */
+  --bg0: #04050e;
+  --bg1: #0a0d20;
+  --glass:    rgba(15, 19, 42, .66);
+  --glass-2:  rgba(22, 28, 58, .55);
   --glass-brd:   rgba(148, 170, 255, .14);
   --glass-brd-2: rgba(148, 170, 255, .28);
-  --scrim: rgba(3, 4, 12, .74);        /* подложки модалок */
-  --blur: 14px;                        /* backdrop-filter стекла */
+  --scrim: rgba(3, 4, 12, .74);
+  --blur: 14px;
 
   /* ---------- Текст ---------- */
   --text:       #eef1ff;
   --text-dim:   #9aa3c7;
   --text-faint: #6d76a3;
-  --on-accent:  #061019;      /* тёмный текст на неоновых кнопках */
+  --on-accent:  #061019;
 
   /* ---------- Градиенты ---------- */
   --grad-brand:  linear-gradient(120deg, #22d3ee, #5b8cff 45%, #8b5cf6);
@@ -87,9 +89,9 @@
   --r3: 20px;
   --r4: 26px;
   --pill: 999px;
-  --wrap: 1240px;                     /* максимальная ширина контента */
-  --pad: clamp(16px, 4vw, 32px);      /* боковые поля страницы */
-  --topbar-h: 64px;                   /* высота фиксированной шапки */
+  --wrap: 1240px;
+  --pad: clamp(16px, 4vw, 32px);
+  --topbar-h: 64px;
 
   /* ---------- Шрифты ---------- */
   --font-display: 'Unbounded', 'Manrope', 'Segoe UI', system-ui, sans-serif;
@@ -100,7 +102,7 @@
   --t1: .16s;
   --t2: .3s;
   --t3: .6s;
-  --ease: cubic-bezier(.22, .9, .3, 1);          /* как у кольца результата */
+  --ease: cubic-bezier(.22, .9, .3, 1);
   --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
 
   /* ---------- Слои ---------- */
@@ -122,30 +124,25 @@
   margin: 0;
   padding: 0;
 }
-
 html {
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
 }
-
 img, svg, video, canvas { display: block; max-width: 100%; }
-
 input, button, textarea, select {
   font: inherit;
   color: inherit;
   letter-spacing: inherit;
 }
-
 button {
   background: none;
   border: 0;
   cursor: pointer;
-  touch-action: manipulation;   /* без 300 мс и двойного зума при тапах */
+  touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
 }
 button:disabled { cursor: not-allowed; }
-
 a { color: inherit; text-decoration: none; }
 ul, ol { list-style: none; }
 h1, h2, h3, h4, h5, h6 { font-size: inherit; font-weight: inherit; }
@@ -161,7 +158,7 @@ body {
   font-family: var(--font-body);
   font-size: 15.5px;
   line-height: 1.6;
-  font-variant-numeric: tabular-nums; /* счётчики и таймер не «прыгают» */
+  font-variant-numeric: tabular-nums;
   color: var(--text);
   background-color: var(--bg0);
   background-image: radial-gradient(130% 100% at 50% 0%,
@@ -171,25 +168,18 @@ body {
   overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
 }
-
 ::selection {
   background: var(--magenta);
   color: #16041c;
 }
-
 :focus-visible {
   outline: 2px solid var(--cyan);
   outline-offset: 2px;
 }
 :focus:not(:focus-visible) { outline: none; }
-
 ::placeholder { color: var(--text-faint); opacity: 1; }
-
 input[type="checkbox"], input[type="radio"] { accent-color: var(--cyan); }
 
-/* Инлайн-код из `обратных кавычек` (U.fmt) — везде: вопросы,
-   варианты, разбор, редактор. Переносится, чтобы длинные URL
-   не рвали вёрстку на узких экранах. */
 code {
   font-family: var(--font-mono);
   font-size: .9em;
@@ -200,8 +190,6 @@ code {
   color: #a5ecff;
   overflow-wrap: anywhere;
 }
-
-/* Клавиши-кейкапы для подсказок «1–9 · ← → · Enter» */
 kbd {
   font-family: var(--font-mono);
   font-size: .82em;
@@ -243,11 +231,9 @@ html {
    Оттенки aurora совпадают с частицами background.js:
    190 (cyan) · 262 (violet) · 318 (magenta).
    ============================================================ */
-
-/* ---------- Слой 1: aurora ---------- */
 .aurora {
   position: fixed;
-  inset: -18%;                 /* запас под дрейф — края не оголяются */
+  inset: -18%;
   z-index: var(--z-aurora);
   pointer-events: none;
   background:
@@ -276,8 +262,6 @@ html {
   to   { transform: translate3d(-2%, -2%, 0)  rotate(-1.4deg) scale(1); }
 }
 
-/* ---------- Слой 2: canvas-сеть (позиционирование из контракта
-   background.js; ширину/высоту буфера ставит сам модуль) ---------- */
 #net {
   position: fixed;
   inset: 0;
@@ -286,13 +270,9 @@ html {
   pointer-events: none;
 }
 
-/* ---------- Слой 3: плёночное зерно ----------
-   Монохромный feTurbulence-тайл, лёгкий покадровый джиттер.
-   Лежит ПОД контентом: текст остаётся кристально чётким,
-   зерно видно в полях и сквозь полупрозрачное стекло карточек. */
 .grain {
   position: fixed;
-  inset: -24px;                /* запас под джиттер */
+  inset: -24px;
   z-index: var(--z-grain);
   pointer-events: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -310,16 +290,13 @@ html {
 }
 
 /* ============================================================
-   ОБЩИЕ УТИЛИТЫ (используются всеми JS-модулями)
+   ОБЩИЕ УТИЛИТЫ
    ============================================================ */
-.hidden { display: none !important; }   /* экраны, модалки, чипы */
+.hidden { display: none !important; }
 .mono   { font-family: var(--font-mono); }
 .dim    { color: var(--text-faint); }
 .spacer { flex: 1 1 auto; }
 
-/* Иконки: .i — плейсхолдер-обёртка, .ic — сам SVG из icons.js.
-   Размер наследуется от шрифта контекста; крупные иконки
-   пустых состояний переопределяются в своих CSS. */
 .i {
   display: inline-flex;
   align-items: center;
@@ -333,16 +310,13 @@ html {
   flex: none;
 }
 
-/* Цвета оценок (results.js: grade-chip, h-score) */
 .g-green { color: var(--green); }
 .g-cyan  { color: var(--cyan); }
 .g-amber { color: var(--amber); }
 .g-red   { color: var(--red); }
 
-/* Блокировка прокрутки под PIN-замком (app.js: body.locked) */
 body.locked { overflow: hidden; }
 
-/* Ошибка PIN / формы регистрации — общая анимация для двух страниц */
 .shake { animation: shake .42s var(--ease); }
 @keyframes shake {
   0%, 100% { transform: translateX(0); }
@@ -360,6 +334,81 @@ body.locked { overflow: hidden; }
 @media (max-width: 560px) {
   :root { --topbar-h: 58px; }
   body { font-size: 14.5px; }
+}
+
+/* ============================================================
+   МОБИЛЬНАЯ ДИЕТА (≤980px)
+   Главная причина лагов на телефонах — backdrop-filter:
+   каждый blur пересчитывает всё под собой, включая canvas.
+   Здесь он выключен у всех стеклянных поверхностей, а токены
+   стекла стали плотными — вид почти тот же, FPS заметно выше.
+   Селекторы body .x имеют специфичность (0,1,1) и перебивают
+   .panel/.topbar/.toast (0,1,0) из более поздних CSS-файлов.
+   ============================================================ */
+@media (max-width: 980px) {
+  :root {
+    /* Плотное стекло вместо полупрозрачного — без blur
+       панели не должны просвечивать текстом под ними */
+    --glass:   rgba(13, 17, 38, .94);
+    --glass-2: rgba(20, 26, 54, .92);
+    --scrim:   rgba(3, 4, 12, .88);
+    /* Дешевле растеризация: меньше радиус blur у теней */
+    --shadow-1: 0 6px 18px rgba(2, 4, 14, .5);
+    --shadow-2: 0 12px 32px rgba(2, 4, 14, .6);
+    --glow-cyan:    0 0 14px rgba(34, 211, 238, .30);
+    --glow-violet:  0 0 14px rgba(139, 92, 246, .32);
+    --glow-magenta: 0 0 14px rgba(232, 88, 214, .28);
+  }
+
+  /* Фон страницы: без fixed-attachment (на мобильных он
+     вызывает перерисовку при скролле), градиент ограничен
+     высотой вьюпорта и не растягивается на весь документ */
+  body {
+    background-attachment: scroll;
+    background-size: 100% 100vh;
+    background-size: 100% 100dvh;
+  }
+
+  /* Aurora: один статичный слой, без анимации и will-change —
+     два полноэкранных composited-слоя превращаются в один */
+  .aurora {
+    inset: 0;
+    animation: none;
+    will-change: auto;
+  }
+  .aurora::after { display: none; }
+
+  /* Плёночное зерно на телефонах не читается, но стоит
+     композитинга полноэкранного слоя — убираем */
+  .grain { display: none; }
+
+  /* Гасим backdrop-filter у всех стеклянных поверхностей.
+     !important не нужен: специфичность body .x выше. */
+  body .panel,
+  body .topbar,
+  body .ed-toolbar,
+  body .toast,
+  body .modal-wrap,
+  body .pinlock {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  /* Шапка без blur должна быть плотной в обоих состояниях,
+     иначе сквозь неё будет просвечивать контент при скролле */
+  body .topbar {
+    background: linear-gradient(180deg, rgba(6, 8, 20, .97), rgba(6, 8, 20, .94));
+  }
+  body .topbar.scrolled {
+    background: linear-gradient(180deg, rgba(5, 7, 18, .99), rgba(5, 7, 18, .97));
+  }
+
+  /* Бесконечные декоративные pulse — постоянная перерисовка
+     теней. На мобильных заменяем статичным акцентом. */
+  body .btn.ready { animation: none; box-shadow: 0 6px 20px rgba(34, 211, 238, .42); }
+  .brand-mark::after { animation: none; opacity: .4; }
+  .reg-avatar::before { animation: none; }
+  /* Мигающий таймер при <1 минуты оставляем — это语义но важно */
 }
 
 /* ============================================================
