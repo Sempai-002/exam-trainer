@@ -1,48 +1,50 @@
 /* ============================================================
-   ЭКЗАМЕН-ТРЕНАЖЁР · css/results.css  ·  редакция 2
+   ЭКЗАМЕН-ТРЕНАЖЁР · css/results.css  ·  редакция 3
    ------------------------------------------------------------
    Файл 23/30. Шестой CSS, только index.html:
    base → layout → components → start → quiz → results
 
-   Итоговый экран: баннер, кольцо с оценкой, штамп, цепочка
-   раундов, статистика и разбор билета. Классы .rv-meta, .ro*,
-   .t-ok, .t-bad переиспользует editor.js (просмотр вопроса).
+   ИСПРАВЛЕНО (карточка статистики уезжала в середину экрана):
+   причина — не hover и не auto-fit, а композитный слой.
+   .stat был position:relative + overflow:hidden, а контейнер
+   .stats постоянно нёс transform-анимацию входа из layout.css
+   (fill-mode оставлял эффект живым). Chromium выделял карточку
+   в отдельный слой и рисовал её по устаревшим координатам:
+   блок «Без ответа» всплывал поверх кнопок и оставался там.
 
-   ИСПРАВЛЕНО (плавающая карточка «Без ответа»):
-   1. Сетка статистики стала детерминированной — repeat(4, …)
-      вместо auto-fit: число колонок больше не зависит от
-      содержимого и не пересчитывается на лету.
-   2. С карточек .stat убран transform полностью — и в покое,
-      и при наведении. Обратная связь теперь border/background/
-      shadow. Трансформ на grid-элементе создавал отдельный
-      композитный слой, который Chrome красил по устаревшим
-      координатам: блок «уезжал» вверх и налазил на соседа.
-   3. animation-fill-mode: backwards для всего экрана результата.
-      layout.css вешает вход через :where() (нулевая специфичность),
-      поэтому обычный селектор здесь его перебивает. Режим both
-      навсегда оставлял на элементе transform: none от анимации и
-      держал слой живым — после входа слой больше не нужен.
-   4. У огромной панели разбора снят backdrop-filter: blur по
-      всей высоте списка из 173 строки — второй источник
-      артефактов перерисовки соседних блоков. Стекло стало
-      плотным, вид тот же.
+   Четыре меры, каждая убирает один механизм бага:
+   1. Экран результата и его прямые дети больше НЕ анимируются —
+      transform-предка нет ни во время входа, ни после него.
+      Вложенные анимации (штамп, иконка победы) не затронуты.
+   2. .stat — position:static, без overflow, без transform,
+      без filter, без contain/isolation/will-change: слой не
+      создаётся. Акцентная полоса — border-left вместо ::before.
+   3. Раскладка .stats — flex с явным basis, не grid: никакой
+      авто-разметки и пересчёта колонок от содержимого.
+   4. У панели разбора снят backdrop-filter и isolation:
+      blur по высоте списка из 173 строк был вторым источником
+      артефактов перерисовки соседних блоков.
 
    Прочие контракты сохранены:
    · r = 84 → 2πr = 527.788 = CONFIG.RING.result; results.js
      пишет только strokeDashoffset, dasharray задан здесь;
    · #res-banner, #res-grade, #stamp получают className из JS;
+   · .rv-meta, .ro*, .t-ok, .t-bad переиспользует editor.js;
    · .tag.warn-tag живёт здесь.
    ============================================================ */
 
 /* ============================================================
-   ВХОД ЭКРАНА — без вечных слоёв
-   :where() из layout.css имеет нулевую специфичность,
-   поэтому эти правила его перебивают. Анимация остаётся,
-   но после завершения не держит transform/opacity на элементе.
+   ВХОД ЭКРАНА ОТКЛЮЧЁН
+   ID-селектор (1,0,0) перебивает :where() из layout.css (0,0,0).
+   Анимация снята целиком, а не только её fill — постоянного
+   композитного слоя над карточками больше нет.
    ============================================================ */
 #screen-result,
 #screen-result > * {
-  animation-fill-mode: backwards;
+  animation: none;
+  transform: none;
+  opacity: 1;
+  will-change: auto;
 }
 
 /* ============================================================
@@ -184,8 +186,9 @@
 
 /* ---------- Штамп ----------
    className целиком задаёт results.js: 'stamp pass|fail',
-   затем UI.replay добавляет 'show'. Лежит в потоке под кольцом,
-   поэтому никогда не перекрывает процент. */
+   затем UI.replay добавляет 'show'. Лежит в потоке под кольцом.
+   Это вложенный элемент — правило отключения входа выше его
+   не касается, анимация штампа работает как прежде. */
 .stamp {
   padding: 7px 16px;
   border: 2px solid currentColor;
@@ -298,45 +301,53 @@
 }
 
 /* ============================================================
-   СТАТИСТИКА
-   Сетка жёсткая: 4 равные колонки, никаких auto-fit и никакого
-   transform на карточках. Позиция элемента больше не может
-   зависеть ни от содержимого, ни от наведения, ни от слоя.
+   СТАТИСТИКА — ГЕРМЕТИЧНАЯ РАСКЛАДКА
+   Ни одного свойства, создающего композитный слой или
+   containing block: ни position, ни overflow, ни transform,
+   ни filter, ни contain/isolation/will-change, ни анимации.
+   Полоса акцента — border-left, а не абсолютный ::before.
    ============================================================ */
 .stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
-  align-items: stretch;
-  isolation: isolate;          /* своя зона отрисовки */
+  animation: none;
+  transform: none;
+  opacity: 1;
+  isolation: auto;
+  contain: none;
+  will-change: auto;
 }
 .stat {
   --stc: var(--cyan);
-  position: relative;
+  flex: 1 1 calc(25% - 9px);   /* 4 в ряд: 3 зазора по 12px */
   min-width: 0;
   padding: 16px 18px;
-  border-radius: var(--r2);
   border: 1px solid var(--glass-brd);
+  border-left: 3px solid var(--stc);
+  border-radius: var(--r2);
   background: var(--glass);
-  overflow: hidden;
-  /* transform здесь запрещён намеренно — см. шапку файла */
+  /* Явные сбросы — страховка от кэша прежней редакции */
+  position: static;
+  inset: auto;
+  overflow: visible;
+  transform: none;
+  filter: none;
+  contain: none;
+  isolation: auto;
+  will-change: auto;
+  animation: none;
   transition:
     border-color var(--t1) var(--ease),
-    background var(--t1) var(--ease),
-    box-shadow var(--t2) var(--ease);
+    background var(--t1) var(--ease);
 }
-.stat::before {
-  content: '';
-  position: absolute;
-  left: 0; top: 0; bottom: 0;
-  width: 3px;
-  background: var(--stc);
-  opacity: .8;
-}
+/* Прежняя абсолютная полоса отключена — её роль взял border-left */
+.stat::before { content: none; display: none; }
+
 .stat:hover {
   border-color: var(--glass-brd-2);
+  border-left-color: var(--stc);
   background: rgba(30, 38, 76, .72);
-  box-shadow: 0 6px 18px rgba(2, 4, 14, .45);
 }
 .stat.ok   { --stc: var(--green); }
 .stat.bad  { --stc: var(--red); }
@@ -344,7 +355,7 @@
 .stat.time { --stc: var(--cyan); }
 
 .stat-ic {
-  display: inline-flex;
+  display: block;
   margin-bottom: 8px;
   color: var(--stc);
 }
@@ -356,9 +367,6 @@
   letter-spacing: .18em;
   text-transform: uppercase;
   color: var(--text-faint);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .stat b {
   display: block;
@@ -381,14 +389,15 @@
    РАЗБОР БИЛЕТА
    Панель огромная (до 173 строк) — blur по такой площади
    убран: он и тормозил, и провоцировал артефакты отрисовки
-   соседних блоков. Стекло стало плотным.
+   соседних блоков. Стекло плотное, вид тот же.
    ============================================================ */
 .review {
   padding: 20px;
   background: linear-gradient(165deg, rgba(17, 22, 46, .93), rgba(11, 15, 34, .95));
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  isolation: isolate;
+  isolation: auto;
+  contain: none;
 }
 .filters { display: flex; flex-wrap: wrap; gap: 8px; }
 .review .panel-head { align-items: center; row-gap: 12px; }
@@ -605,6 +614,17 @@
 }
 
 /* ---------- Пусто в фильтре ---------- */
+:where(.rv-empty) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  color: var(--text-faint);
+  border: 1px dashed var(--glass-brd-2);
+  border-radius: var(--r3);
+  background: rgba(148, 170, 255, .03);
+}
 .rv-empty {
   padding: 40px 22px;
   font-size: 13.5px;
@@ -624,13 +644,16 @@
   .res-info { text-align: left; width: 100%; }
   .res-actions { justify-content: flex-start; }
   .stats { gap: 10px; }
-  .stat { padding: 14px 15px; }
+  .stat {
+    flex-basis: calc(25% - 7.5px);
+    padding: 14px 15px;
+  }
   .stat b { font-size: 25px; }
 }
 
 @media (max-width: 760px) {
-  /* Четыре колонки становятся тесными — переходим на 2×2 */
-  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Четыре колонки тесные — 2×2 */
+  .stat { flex-basis: calc(50% - 5px); }
 }
 
 @media (max-width: 640px) {
@@ -662,8 +685,11 @@
 }
 
 @media (max-width: 560px) {
-  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .stat { padding: 13px 14px; }
+  .stats { gap: 10px; }
+  .stat {
+    flex-basis: calc(50% - 5px);
+    padding: 13px 14px;
+  }
   .stat b { font-size: 23px; }
   .stat-label { font-size: 9px; letter-spacing: .12em; }
   .res-actions .btn { flex: 1 1 100%; }
