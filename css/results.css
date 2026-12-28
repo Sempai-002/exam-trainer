@@ -1,76 +1,49 @@
 /* ============================================================
-   ЭКЗАМЕН-ТРЕНАЖЁР · css/results.css
+   ЭКЗАМЕН-ТРЕНАЖЁР · css/results.css  ·  редакция 2
    ------------------------------------------------------------
    Файл 23/30. Шестой CSS, только index.html:
    base → layout → components → start → quiz → results
-   Контракт разметки #screen-result (прямые дети экрана:
-   #res-banner, .res-top, .stats, .review — своих keyframe-
-   анимаций на них нет, вход задаёт layout.css):
-   <div id="res-banner" class="res-banner"></div>
-   <div class="res-top">
-     <div class="ring-wrap">
-       <div class="ring-stage">
-         <svg class="ring" viewBox="0 0 200 200" aria-hidden="true">
-           <defs>
-             <linearGradient id="rgGreen" gradientUnits="userSpaceOnUse"
-               x1="0" y1="0" x2="200" y2="200">
-               <stop offset="0" stop-color="#34d399"/>
-               <stop offset="1" stop-color="#22d3ee"/></linearGradient>
-             … rgCyan #22d3ee→#5b8cff, rgAmber #fbbf24→#fb5e7e,
-               rgRed #ff4d6d→#e858d6 …
-           </defs>
-           <circle class="ring-dots" cx="100" cy="100" r="68"/>
-           <circle class="ring-bg" cx="100" cy="100" r="84"/>
-           <circle id="ring-fg" class="ring-fg" cx="100" cy="100" r="84"/>
-         </svg>
-         <div class="ring-center"><b id="res-pct">0%</b><span>результат</span></div>
-       </div>
-       <div id="stamp" class="stamp"></div>
-     </div>
-     <div class="res-info">
-       <span class="overline">Итог билета</span>
-       <h2 class="screen-title">Результат теста</h2>
-       <div id="res-grade" class="grade-chip"></div>
-       <p id="res-sub" class="res-sub"></p>
-       <div id="chain" class="chain"></div>
-       <div class="res-actions">
-         <button id="retry-btn" class="btn primary finish" type="button">
-           <span class="i" data-ic="refresh"></span><span class="rb-label"></span>
-         </button>
-         <button id="restart-btn" class="btn primary" type="button">
-           <span class="i" data-ic="play"></span><span>Пройти ещё раз</span>
-         </button>
-         <button id="home-btn" class="btn ghost" type="button">
-           <span class="i" data-ic="home"></span><span>На главную</span>
-         </button>
-       </div>
-       <p id="res-note" class="res-note"></p>
-     </div>
-   </div>
-   <div class="stats">
-     <div class="stat ok"><span class="stat-ic"><span class="i" data-ic="check"></span></span>
-       <span class="stat-label">Верно</span><b id="st-correct"></b></div>
-     … .stat.bad #st-wrong (data-ic="x"),
-       .stat.skip #st-skip (data-ic="minus"),
-       .stat.time #st-time (data-ic="clock") …
-   </div>
-   <div class="review panel">
-     <div class="panel-head">
-       <span class="panel-title">Разбор билета</span>
-       <div id="filters" class="filters"></div>
-       <button id="expand-all" class="btn ghost small" type="button">Раскрыть все</button>
-     </div>
-     <div id="review-list" class="review-list"></div>
-   </div>
-   ВАЖНО:
+
+   Итоговый экран: баннер, кольцо с оценкой, штамп, цепочка
+   раундов, статистика и разбор билета. Классы .rv-meta, .ro*,
+   .t-ok, .t-bad переиспользует editor.js (просмотр вопроса).
+
+   ИСПРАВЛЕНО (плавающая карточка «Без ответа»):
+   1. Сетка статистики стала детерминированной — repeat(4, …)
+      вместо auto-fit: число колонок больше не зависит от
+      содержимого и не пересчитывается на лету.
+   2. С карточек .stat убран transform полностью — и в покое,
+      и при наведении. Обратная связь теперь border/background/
+      shadow. Трансформ на grid-элементе создавал отдельный
+      композитный слой, который Chrome красил по устаревшим
+      координатам: блок «уезжал» вверх и налазил на соседа.
+   3. animation-fill-mode: backwards для всего экрана результата.
+      layout.css вешает вход через :where() (нулевая специфичность),
+      поэтому обычный селектор здесь его перебивает. Режим both
+      навсегда оставлял на элементе transform: none от анимации и
+      держал слой живым — после входа слой больше не нужен.
+   4. У огромной панели разбора снят backdrop-filter: blur по
+      всей высоте списка из 173 строки — второй источник
+      артефактов перерисовки соседних блоков. Стекло стало
+      плотным, вид тот же.
+
+   Прочие контракты сохранены:
    · r = 84 → 2πr = 527.788 = CONFIG.RING.result; results.js
      пишет только strokeDashoffset, dasharray задан здесь;
-   · #res-banner, #res-grade, #stamp получают className из JS —
-     все состояния заданы по этим же классам, не по доп. классам;
-   · .rv-meta, .ro, .ro-ic, .ro-t, .ro-tags, .t-ok, .t-bad
-     переиспользует editor.js (viewHtml) — правки видны и там;
-   · .tag.warn-tag живёт здесь (контракт results.js).
+   · #res-banner, #res-grade, #stamp получают className из JS;
+   · .tag.warn-tag живёт здесь.
    ============================================================ */
+
+/* ============================================================
+   ВХОД ЭКРАНА — без вечных слоёв
+   :where() из layout.css имеет нулевую специфичность,
+   поэтому эти правила его перебивают. Анимация остаётся,
+   но после завершения не держит transform/opacity на элементе.
+   ============================================================ */
+#screen-result,
+#screen-result > * {
+  animation-fill-mode: backwards;
+}
 
 /* ============================================================
    БАННЕР ИТОГА
@@ -211,7 +184,8 @@
 
 /* ---------- Штамп ----------
    className целиком задаёт results.js: 'stamp pass|fail',
-   затем UI.replay добавляет 'show'. */
+   затем UI.replay добавляет 'show'. Лежит в потоке под кольцом,
+   поэтому никогда не перекрывает процент. */
 .stamp {
   padding: 7px 16px;
   border: 2px solid currentColor;
@@ -325,21 +299,31 @@
 
 /* ============================================================
    СТАТИСТИКА
+   Сетка жёсткая: 4 равные колонки, никаких auto-fit и никакого
+   transform на карточках. Позиция элемента больше не может
+   зависеть ни от содержимого, ни от наведения, ни от слоя.
    ============================================================ */
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
+  align-items: stretch;
+  isolation: isolate;          /* своя зона отрисовки */
 }
 .stat {
   --stc: var(--cyan);
   position: relative;
+  min-width: 0;
   padding: 16px 18px;
   border-radius: var(--r2);
   border: 1px solid var(--glass-brd);
   background: var(--glass);
   overflow: hidden;
-  transition: transform var(--t1) var(--ease), border-color var(--t1) var(--ease);
+  /* transform здесь запрещён намеренно — см. шапку файла */
+  transition:
+    border-color var(--t1) var(--ease),
+    background var(--t1) var(--ease),
+    box-shadow var(--t2) var(--ease);
 }
 .stat::before {
   content: '';
@@ -349,7 +333,11 @@
   background: var(--stc);
   opacity: .8;
 }
-.stat:hover { transform: translateY(-2px); border-color: var(--glass-brd-2); }
+.stat:hover {
+  border-color: var(--glass-brd-2);
+  background: rgba(30, 38, 76, .72);
+  box-shadow: 0 6px 18px rgba(2, 4, 14, .45);
+}
 .stat.ok   { --stc: var(--green); }
 .stat.bad  { --stc: var(--red); }
 .stat.skip { --stc: var(--amber); }
@@ -368,6 +356,9 @@
   letter-spacing: .18em;
   text-transform: uppercase;
   color: var(--text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .stat b {
   display: block;
@@ -377,6 +368,7 @@
   font-weight: 900;
   line-height: 1;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 .stat b i {
   font-style: normal;
@@ -387,8 +379,17 @@
 
 /* ============================================================
    РАЗБОР БИЛЕТА
+   Панель огромная (до 173 строк) — blur по такой площади
+   убран: он и тормозил, и провоцировал артефакты отрисовки
+   соседних блоков. Стекло стало плотным.
    ============================================================ */
-.review { padding: 20px; }
+.review {
+  padding: 20px;
+  background: linear-gradient(165deg, rgba(17, 22, 46, .93), rgba(11, 15, 34, .95));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  isolation: isolate;
+}
 .filters { display: flex; flex-wrap: wrap; gap: 8px; }
 .review .panel-head { align-items: center; row-gap: 12px; }
 #expand-all { margin-left: auto; }
@@ -451,7 +452,6 @@
 .rv-status.ok   { color: var(--green); background: rgba(52, 211, 153, .12); }
 .rv-status.bad  { color: var(--red); background: rgba(255, 77, 109, .12); }
 .rv-status.skip { color: var(--amber); background: rgba(251, 191, 36, .1); }
-
 .rv-q {
   grid-area: q;
   min-width: 0;
@@ -491,13 +491,13 @@
   padding: 0 15px;
 }
 .rv.open .rv-inner { padding: 0 15px 15px; }
-
 .rv-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
   margin-bottom: 12px;
 }
+
 /* Спорный ключ — единственное место, где живёт этот тег */
 .tag.warn-tag {
   color: #ffd9a1;
@@ -557,7 +557,6 @@
   background: currentColor;
   box-shadow: inset 0 0 0 100px rgba(4, 5, 14, .72);
 }
-
 .ro.ok {
   border-color: rgba(52, 211, 153, .4);
   background: rgba(52, 211, 153, .08);
@@ -624,7 +623,14 @@
   }
   .res-info { text-align: left; width: 100%; }
   .res-actions { justify-content: flex-start; }
-  .stats { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .stats { gap: 10px; }
+  .stat { padding: 14px 15px; }
+  .stat b { font-size: 25px; }
+}
+
+@media (max-width: 760px) {
+  /* Четыре колонки становятся тесными — переходим на 2×2 */
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 640px) {
@@ -659,6 +665,7 @@
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .stat { padding: 13px 14px; }
   .stat b { font-size: 23px; }
+  .stat-label { font-size: 9px; letter-spacing: .12em; }
   .res-actions .btn { flex: 1 1 100%; }
   .stamp { font-size: 12px; padding: 6px 13px; }
   .chain { padding: 10px 12px; gap: 6px; }
