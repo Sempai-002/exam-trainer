@@ -1,19 +1,32 @@
 /* ============================================================
-   ЭКЗАМЕН-ТРЕНАЖЁР · js/storage.js
+   ЭКЗАМЕН-ТРЕНАЖЁР · js/storage.js  ·  редакция 2 (статистика)
    ------------------------------------------------------------
    Файл 7/30. Подключается после data/bank-*.js:
    config → utils → icons → bank-it → bank-se → bank-pis → storage
 
    Единственная точка работы с данными:
-   · санитизация банка, истории и профиля (защита от XSS и
-     прототипного загрязнения, лимиты размеров);
+   · санитизация банка, истории, профиля и статистики;
    · эталонный банк BUILTIN из window.BANKS (заморожен);
    · чтение/запись localStorage с безопасными фолбэками;
    · настройки (предмет, режим, показ ответов, звук);
-   · профиль регистрации и проверка PIN.
+   · профиль регистрации и проверка PIN;
+   · СТАТИСТИКА ПО ВОПРОСАМ: накопление между сессиями.
+
+   ЧТО ДОБАВЛЕНО В РЕДАКЦИИ 2:
+   · sanitizeStats / loadStats / saveStats / reloadStats;
+   · recordRun(sid, items) — обновление по завершённому билету;
+   · statOf, weakQuestions, dueQuestions, masteryOf, statsSummary;
+   · clearStats, dropSubjectStats.
+   Кэш в памяти: loadStats() не парсит JSON на каждый вызов,
+   поэтому выборки можно звать в цикле по всем вопросам.
+
+   Контракт записи — см. шапку config.js:
+   ключ "<idПредмета>:<номерВопроса>", значение — семь целых
+   {n, ok, skip, first, last, box, streak}. Срок следующего
+   показа не хранится, а вычисляется из box и last.
 
    Ошибки записи не роняют приложение: событие 'store:error'
-   listened в ui.js и показывается тостом.
+   слушает ui.js и показывает тост.
    Зависимости: CONFIG, U, BANKS.
    ============================================================ */
 (function (global) {
@@ -28,6 +41,16 @@ const C = global.CONFIG;
 const U = global.U;
 const K = C.STORAGE;
 const L = C.LIMITS;
+
+/* Параметры статистики. Фолбэк нужен только на случай, если
+   config.js ещё прежней редакции — сайт не должен падать. */
+const ST = C.STATS || {
+  schema: 1, maxEntries: 4000,
+  boxes: 5, boxDays: [1, 2, 4, 8, 21], demoteTo: 1,
+  weakAcc: 60, strongAcc: 85, minShows: 2,
+  staleDays: 14, weakRunMax: 30, dayMs: 86400000
+};
+const STATS_KEY = K.stats || 'itq_stats';
 
 /* ---------- Доступность localStorage ----------
    В приватном режиме или при запрете cookie хранилище может
@@ -219,6 +242,56 @@ function sanitizeProfile(p) {
   };
 }
 
+/* ---------- Статистика по вопросам ----------
+   Ключ "<sid>:<id>". Разделитель «:» запрещён в id предмета,
+   поэтому ключ разбирается однозначно.
+   Всё приводится к целым и согласуется между собой:
+   ok + skip не может превысить n, first не позже last. */
+const STAT_KEY_RE = /^[a-zA-Z0-9_-]{1,40}:[0-9]{1,6}$/;
+
+function sanitizeStats(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+
+  const out = {};
+  const keys = Object.keys(raw).filter(k => STAT_KEY_RE.test(k));
+
+  keys.forEach(k => {
+    const x = raw[k];
+    if (!x || typeof x !== 'object') return;
+
+    const n = Number.isInteger(x.n) && x.n > 0 ? x.n : 0;
+    if (!n) return;
+
+    let ok = Number.isInteger(x.ok) && x.ok >= 0 ? x.ok : 0;
+    if (ok > n) ok = n;
+    let skip = Number.isInteger(x.skip) && x.skip >= 0 ? x.skip : 0;
+    if (ok + skip > n) skip = n - ok;
+
+    const last = Number.isFinite(x.last) && x.last > 0 ? Math.round(x.last) : Date.now();
+    let first = Number.isFinite(x.first) && x.first > 0 ? Math.round(x.first) : last;
+    if (first > last) first = last;
+
+    let box = Number.isInteger(x.box) ? x.box : 1;
+    box = U.clamp(box, 1, ST.boxes);
+
+    let streak = Number.isInteger(x.streak) && x.streak >= 0 ? x.streak : 0;
+    if (streak > ok) streak = ok;
+
+    out[k] = { n, ok, skip, first, last, box, streak };
+  });
+
+  /* Переполнение: оставляем самые свежие по last.
+     Так старые записи вытесняются, а не режутся случайно. */
+  const all = Object.keys(out);
+  if (all.length > ST.maxEntries) {
+    all.sort((a, b) => out[b].last - out[a].last);
+    const kept = {};
+    all.slice(0, ST.maxEntries).forEach(k => { kept[k] = out[k]; });
+    return kept;
+  }
+  return out;
+}
+
 /* ============================================================
    ЭТАЛОННЫЙ БАНК
    ============================================================ */
@@ -323,6 +396,228 @@ function addHist(entry) {
 function clearHist() { removeRaw(K.hist); }
 
 /* ============================================================
+   СТАТИСТИКА ПО ВОПРОСАМ
+   Кэш в памяти: выборки зовутся в цикле по всем вопросам,
+   парсить JSON каждый раз было бы расточительно.
+   Возвращаемый объект считается read-only: менять его можно
+   только через recordRun / saveStats.
+   ============================================================ */
+let statsCache = null;
+
+function loadStats() {
+  if (statsCache) return statsCache;
+  const raw = readRaw(STATS_KEY);
+  if (!raw) { statsCache = {}; return statsCache; }
+  try { statsCache = sanitizeStats(U.safeParse(raw)); }
+  catch (e) { statsCache = {}; }
+  return statsCache;
+}
+
+function saveStats(map) {
+  const clean = sanitizeStats(map);
+  statsCache = clean;
+  return writeRaw(STATS_KEY, JSON.stringify(clean));
+}
+
+/* Перечитать из хранилища (например, после импорта прогресса) */
+function reloadStats() { statsCache = null; return loadStats(); }
+
+function clearStats() {
+  statsCache = {};
+  removeRaw(STATS_KEY);
+}
+
+function statKey(sid, id) { return String(sid) + ':' + String(id); }
+
+function statOf(sid, id) {
+  const m = loadStats();
+  return m[statKey(sid, id)] || null;
+}
+
+/* Убрать статистику предмета (после его удаления).
+   Осиротевшие записи безвредны и уйдут по LRU, но так чище. */
+function dropSubjectStats(sid) {
+  const m = loadStats();
+  const prefix = String(sid) + ':';
+  const next = {};
+  let changed = false;
+  Object.keys(m).forEach(k => {
+    if (k.indexOf(prefix) === 0) { changed = true; return; }
+    next[k] = m[k];
+  });
+  if (changed) saveStats(next);
+  return changed;
+}
+
+/* ---------- Запись по итогам завершённого билета ----------
+   items — массив {q:{id}, ok, skip} из quiz.finishTest.
+   Прерванный тест сюда не попадает: показом считаем только
+   вопрос из билета, дошедшего до финиша.
+   Верный ответ поднимает коробку, ошибка и пропуск роняют
+   в первую и обнуляют серию. */
+function recordRun(sid, items, when) {
+  if (!Array.isArray(items) || !items.length) return loadStats();
+  if (!/^[a-zA-Z0-9_-]{1,40}$/.test(String(sid))) return loadStats();
+
+  const at = Number.isFinite(when) ? Math.round(when) : Date.now();
+  const next = Object.assign({}, loadStats());
+  const done = new Set();
+
+  items.forEach(it => {
+    const id = it && it.q && it.q.id;
+    if (!Number.isInteger(id) || id < 1) return;
+    if (done.has(id)) return;      // один вопрос — одна запись за прогон
+    done.add(id);
+
+    const key = statKey(sid, id);
+    const prev = next[key];
+    const good = !!it.ok;
+    const skipped = !!it.skip;
+
+    const n = (prev ? prev.n : 0) + 1;
+    const ok = (prev ? prev.ok : 0) + (good ? 1 : 0);
+    const skip = (prev ? prev.skip : 0) + (skipped ? 1 : 0);
+
+    next[key] = {
+      n: n,
+      ok: ok,
+      skip: skip,
+      first: prev ? prev.first : at,
+      last: at,
+      box: good ? Math.min((prev ? prev.box : 1) + 1, ST.boxes) : ST.demoteTo,
+      streak: good ? (prev ? prev.streak : 0) + 1 : 0
+    };
+  });
+
+  saveStats(next);
+  return statsCache;
+}
+
+/* ---------- Производные показатели ---------- */
+function accOf(e) { return e && e.n ? Math.round(e.ok / e.n * 100) : 0; }
+function dueAt(e) { return e.last + (ST.boxDays[e.box - 1] || ST.boxDays[0]) * ST.dayMs; }
+
+/* Слабые вопросы: точность ниже порога при достаточном числе
+   показов. Порядок — от самых провальных к менее. */
+function weakQuestions(sid, limit) {
+  const s = subjectById(sid);
+  if (!s) return [];
+  const m = loadStats();
+  const max = Number.isInteger(limit) && limit > 0 ? limit : ST.weakRunMax;
+
+  const rows = [];
+  s.questions.forEach(q => {
+    const e = m[statKey(sid, q.id)];
+    if (!e || e.n < ST.minShows) return;
+    const acc = accOf(e);
+    if (acc >= ST.weakAcc) return;
+    rows.push({ q: q, e: e, acc: acc });
+  });
+
+  rows.sort((a, b) =>
+    a.acc - b.acc ||                 // хуже точность — раньше
+    b.e.n - a.e.n ||                 // больше показов — надёжнее вывод
+    a.e.last - b.e.last              // давнее — раньше
+  );
+  return rows.slice(0, max).map(r => r.q);
+}
+
+/* Вопросы к повторению: невиданные плюс те, у кого вышел срок
+   коробки. Невиданные считаются «просроченными сильнее всех». */
+function dueQuestions(sid, limit, now) {
+  const s = subjectById(sid);
+  if (!s) return [];
+  const m = loadStats();
+  const at = Number.isFinite(now) ? now : Date.now();
+  const max = Number.isInteger(limit) && limit > 0 ? limit : ST.weakRunMax;
+
+  const rows = [];
+  s.questions.forEach(q => {
+    const e = m[statKey(sid, q.id)];
+    if (!e) { rows.push({ q: q, due: 0 }); return; }
+    const d = dueAt(e);
+    if (d <= at) rows.push({ q: q, due: d });
+  });
+
+  rows.sort((a, b) => a.due - b.due);
+  return rows.slice(0, max).map(r => r.q);
+}
+
+/* Освоенность предмета — только сырые метрики, без весов:
+   составной «прогноз готовности» появится вместе со своим
+   экраном, и веса тогда лягут в config. */
+function masteryOf(sid) {
+  const s = subjectById(sid);
+  const total = s ? s.questions.length : 0;
+  const m = loadStats();
+  const at = Date.now();
+  const staleMs = ST.staleDays * ST.dayMs;
+
+  let seen = 0, shows = 0, correct = 0, skipped = 0;
+  let mastered = 0, weak = 0, fresh = 0, due = 0;
+
+  if (s) {
+    s.questions.forEach(q => {
+      const e = m[statKey(sid, q.id)];
+      if (!e) { due++; return; }
+      seen++;
+      shows += e.n;
+      correct += e.ok;
+      skipped += e.skip;
+      const acc = accOf(e);
+      if (e.n >= ST.minShows && acc >= ST.strongAcc) mastered++;
+      if (e.n >= ST.minShows && acc < ST.weakAcc) weak++;
+      if (at - e.last <= staleMs) fresh++;
+      if (dueAt(e) <= at) due++;
+    });
+  }
+
+  return {
+    total: total,
+    seen: seen,
+    coverage: total ? Math.round(seen / total * 100) : 0,
+    shows: shows,
+    correct: correct,
+    skip: skipped,
+    acc: shows ? Math.round(correct / shows * 100) : 0,
+    mastered: mastered,
+    weak: weak,
+    fresh: fresh,
+    freshness: seen ? Math.round(fresh / seen * 100) : 0,
+    due: due
+  };
+}
+
+/* Диагностика в консоли: Store.statsSummary() */
+function statsSummary() {
+  const m = loadStats();
+  const keys = Object.keys(m);
+  const bySubject = {};
+  let shows = 0, correct = 0, oldest = 0, newest = 0;
+
+  keys.forEach(k => {
+    const e = m[k];
+    const sid = k.split(':')[0];
+    bySubject[sid] = (bySubject[sid] || 0) + 1;
+    shows += e.n;
+    correct += e.ok;
+    if (!oldest || e.first < oldest) oldest = e.first;
+    if (e.last > newest) newest = e.last;
+  });
+
+  return {
+    entries: keys.length,
+    limit: ST.maxEntries,
+    subjects: bySubject,
+    shows: shows,
+    correct: correct,
+    acc: shows ? Math.round(correct / shows * 100) : 0,
+    first: oldest ? U.dateStr(oldest) : '—',
+    last: newest ? U.dateStr(newest) : '—'
+  };
+}
+
+/* ============================================================
    НАСТРОЙКИ
    ============================================================ */
 function getSel() {
@@ -405,12 +700,26 @@ const Store = {
   sanitizeDB: sanitizeDB,
   sanitizeHist: sanitizeHist,
   sanitizeProfile: sanitizeProfile,
+  sanitizeStats: sanitizeStats,
 
   /* история */
   loadHist: loadHist,
   saveHist: saveHist,
   addHist: addHist,
   clearHist: clearHist,
+
+  /* статистика по вопросам */
+  loadStats: loadStats,
+  saveStats: saveStats,
+  reloadStats: reloadStats,
+  clearStats: clearStats,
+  recordRun: recordRun,
+  statOf: statOf,
+  dropSubjectStats: dropSubjectStats,
+  weakQuestions: weakQuestions,
+  dueQuestions: dueQuestions,
+  masteryOf: masteryOf,
+  statsSummary: statsSummary,
 
   /* настройки */
   getSel: getSel, setSel: setSel,
