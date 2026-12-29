@@ -4,13 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Экзамен-тренажёр · банк вопросов и работа над ошибками</title>
-<meta name="description" content="Локальный тренажёр по Интернет-технологиям, Программной инженерии и Проектированию ИС: случайный билет, таймер, разбор ответов и раунды работы над ошибками. Данные хранятся только в этом браузере.">
+<meta name="description" content="Тренажёр по Интернет-технологиям, Программной инженерии и Проектированию ИС: случайный билет, таймер, разбор ответов и раунды работы над ошибками. Данные хранятся только в этом браузере.">
 <meta name="theme-color" content="#04050e">
 <meta name="color-scheme" content="dark">
 
-<!-- CSP: только локальные скрипты и стили, шрифты с CDN, никаких
+<!-- ============================================================
+     ЭКЗАМЕН-ТРЕНАЖЁР · index.html  ·  редакция 2
+     ------------------------------------------------------------
+     ЧТО ИЗМЕНИЛОСЬ: ВЕРСИОНИРОВАНИЕ АССЕТОВ.
+     Каждый css/ и js/ подключён с ?v=4.0.1. GitHub Pages держит
+     файлы в HTTP-кэше约 10 минут, поэтому раньше новая версия
+     доезжала не сразу. С разным ?v= браузер считает файл новым
+     и качает его заново — обновление видно при обычном F5.
+
+     РЕЛИЗ-РИТУАЛ (когда правишь любой css/ или js/):
+       1. Открой этот файл на GitHub → карандаш.
+       2. Ctrl+H (заменить всё): v=4.0.1  →  v=4.0.2
+       3. Commit changes.
+     Одна замена поднимает версию у всех 24 ссылок сразу.
+     Пользователям достаточно обновить страницу: банк вопросов
+     подмешается сам (reconcile в storage.js), куки чистить не нужно.
+
+     CSP: только локальные скрипты и стили, шрифты с CDN, никаких
      сетевых запросов из приложения. Схема file: разрешена, чтобы
-     работал и двойной клик по index.html, и запуск через start.bat. -->
+     работал и двойной клик по index.html, и запуск через start.bat.
+     ============================================================ -->
 <meta http-equiv="Content-Security-Policy" content="
   default-src 'self' file:;
   script-src 'self' file:;
@@ -23,20 +41,19 @@
   form-action 'self';
 ">
 
-<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon.svg?v=4.0.1" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
 <!-- Стили: порядок обязателен — каждый следующий уточняет предыдущий -->
-<link rel="stylesheet" href="css/base.css">
-<link rel="stylesheet" href="css/layout.css">
-<link rel="stylesheet" href="css/components.css">
-<link rel="stylesheet" href="css/start.css">
-<link rel="stylesheet" href="css/quiz.css">
-<link rel="stylesheet" href="css/results.css">
-<link rel="stylesheet" href="css/editor.css">
+<link rel="stylesheet" href="css/base.css?v=4.0.1">
+<link rel="stylesheet" href="css/layout.css?v=4.0.1">
+<link rel="stylesheet" href="css/components.css?v=4.0.1">
+<link rel="stylesheet" href="css/start.css?v=4.0.1">
+<link rel="stylesheet" href="css/quiz.css?v=4.0.1">
+<link rel="stylesheet" href="css/results.css?v=4.0.1">
+<link rel="stylesheet" href="css/editor.css?v=4.0.1">
 </head>
-
 <body data-screen="start">
 
 <!-- Фоновые слои: aurora (z0) → canvas-сеть (z1) → зерно (z2) -->
@@ -51,7 +68,6 @@
      ============================================================ -->
 <header id="topbar" class="topbar">
   <div class="topbar-in">
-
     <button id="brand-home" class="brand" type="button" aria-label="На главную">
       <span class="brand-mark"><span class="i" data-ic="book"></span></span>
       <span class="brand-text"><b>Экзамен</b><i>тренажёр</i></span>
@@ -73,17 +89,14 @@
 
     <div class="topbar-actions">
       <button id="sound-btn" class="icon-btn" type="button" aria-label="Выключить звук"></button>
-
       <button id="user-chip" class="user-chip hidden" type="button" aria-label="Настройки профиля">
         <span id="user-dot" class="user-dot"></span>
         <span id="user-name" class="user-name"></span>
       </button>
-
       <button id="logout-btn" class="icon-btn" type="button" aria-label="Выйти из профиля" title="Выйти из профиля">
         <span class="i" data-ic="logout"></span>
       </button>
     </div>
-
   </div>
 </header>
 
@@ -186,7 +199,6 @@
 
         <div id="key-note" class="key-note"></div>
       </div>
-
     </div>
 
     <div id="topics-wrap" class="topics-wrap" style="display:none">
@@ -242,9 +254,7 @@
        ЭКРАН 2 · ТЕСТ
        ============================================================ -->
   <section id="screen-quiz" class="screen hidden" tabindex="-1" aria-label="Тест">
-
     <div id="timebar"><div id="timebar-fill"></div></div>
-
     <div class="quiz-grid">
       <div class="quiz-main">
         <article id="qcard" class="qcard panel"></article>
@@ -254,7 +264,6 @@
           <span><kbd>Enter</kbd> далее</span>
         </div>
       </div>
-
       <aside class="quiz-side panel">
         <div class="panel-head">
           <span class="panel-title">Карта билета</span>
@@ -269,7 +278,6 @@
         </button>
       </aside>
     </div>
-
   </section>
 
   <!-- ============================================================
@@ -402,9 +410,7 @@
           <span class="i" data-ic="trash"></span><span>Удалить предмет</span>
         </button>
       </div>
-
       <hr class="divider">
-
       <div class="ed-actions">
         <button id="ed-add" class="btn primary" type="button">
           <span class="i" data-ic="plus"></span><span>Добавить вопрос</span>
@@ -432,13 +438,11 @@
           <option value="text">По алфавиту</option>
         </select>
       </div>
-
       <div class="ed-toolrow ed-toolrow-sub">
         <div id="ed-filters" class="ed-filters"></div>
         <button id="ed-sel-all" class="btn ghost small" type="button">Выбрать все</button>
         <span id="ed-count" class="ed-count"></span>
       </div>
-
       <!-- Массовые операции: внутри липкой панели, доступны на любой глубине -->
       <div id="ed-bulk" class="ed-bulk">
         <div class="ed-bulk-in">
@@ -489,22 +493,18 @@
       <span class="modal-badge"><span class="i" data-ic="palette"></span></span>
       <h3 id="sm-title" class="modal-title">Новый предмет</h3>
     </div>
-
     <div class="field">
       <label class="field-label" for="sm-name">Название предмета</label>
       <input id="sm-name" type="text" maxlength="80" autocomplete="off" placeholder="Например, Интернет-технологии">
     </div>
-
     <div class="field">
       <label class="field-label" for="sm-code">Код / компетенция</label>
       <input id="sm-code" type="text" maxlength="16" autocomplete="off" placeholder="ПК-10">
     </div>
-
     <div class="field">
       <span class="field-label">Цвет предмета</span>
       <div id="sm-colors" class="swatches"></div>
     </div>
-
     <div class="modal-actions">
       <button id="sm-cancel" class="btn ghost" type="button">Отмена</button>
       <button id="sm-save" class="btn primary" type="button">Сохранить</button>
@@ -535,25 +535,23 @@
 <!-- ============================================================
      СКРИПТЫ — строгий порядок зависимостей, без import/export.
      app.js подключается последним и запускает приложение сам.
+     Версия ?v= едина для всех файлов: поднимается одной заменой.
      ============================================================ -->
-<script src="js/config.js"></script>
-<script src="js/utils.js"></script>
-<script src="js/icons.js"></script>
-
-<script src="data/bank-it.js"></script>
-<script src="data/bank-se.js"></script>
-<script src="data/bank-pis.js"></script>
-
-<script src="js/storage.js"></script>
-<script src="js/state.js"></script>
-<script src="js/sound.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/subjects.js"></script>
-<script src="js/quiz.js"></script>
-<script src="js/results.js"></script>
-<script src="js/editor.js"></script>
-<script src="js/background.js"></script>
-<script src="js/app.js"></script>
-
+<script src="js/config.js?v=4.0.1"></script>
+<script src="js/utils.js?v=4.0.1"></script>
+<script src="js/icons.js?v=4.0.1"></script>
+<script src="data/bank-it.js?v=4.0.1"></script>
+<script src="data/bank-se.js?v=4.0.1"></script>
+<script src="data/bank-pis.js?v=4.0.1"></script>
+<script src="js/storage.js?v=4.0.1"></script>
+<script src="js/state.js?v=4.0.1"></script>
+<script src="js/sound.js?v=4.0.1"></script>
+<script src="js/ui.js?v=4.0.1"></script>
+<script src="js/subjects.js?v=4.0.1"></script>
+<script src="js/quiz.js?v=4.0.1"></script>
+<script src="js/results.js?v=4.0.1"></script>
+<script src="js/editor.js?v=4.0.1"></script>
+<script src="js/background.js?v=4.0.1"></script>
+<script src="js/app.js?v=4.0.1"></script>
 </body>
 </html>
