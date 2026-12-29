@@ -8,8 +8,30 @@
 <meta name="theme-color" content="#04050e">
 <meta name="color-scheme" content="dark">
 
-<!-- CSP: только локальные скрипты и стили, шрифты с CDN.
-     Схема file: разрешена — работает и двойной клик, и start.bat. -->
+<!-- ============================================================
+     ЭКЗАМЕН-ТРЕНАЖЁР · register.html  ·  редакция 2
+     ------------------------------------------------------------
+     ЧТО ИЗМЕНИЛОСЬ: ВЕРСИОНИРОВАНИЕ АССЕТОВ.
+     Все css/ и js/ подключены с ?v=4.0.1 — ровно той же версией,
+     что в index.html. Без этого страница профиля читала бы
+     из кэша старый storage.js и не увидела бы автосинхронизацию
+     банка и новый ключ itq_stats.
+
+     РЕЛИЗ-РИТУАЛ (правишь любой css/ или js/):
+       1. Открой index.html на GitHub → карандаш → Ctrl+H:
+          v=4.0.1 → v=4.0.2 → Commit.
+       2. То же самое в этом файле.
+     Версия должна быть одинаковой в обоих HTML, иначе страницы
+     будут работать на разных редакторах одних и тех же модулей.
+
+     Цепочка скриптов здесь короче основной: банки и state.js
+     не нужны — страница работает только с профилем. storage.js
+     при отсутствии window.BANKS поднимает временный предмет
+     в памяти, сверка с эталоном просто ничего не делает.
+
+     CSP: только локальные скрипты и стили, шрифты с CDN.
+     Схема file: разрешена — работает и двойной клик, и start.bat.
+     ============================================================ -->
 <meta http-equiv="Content-Security-Policy" content="
   default-src 'self' file:;
   script-src 'self' file:;
@@ -22,17 +44,16 @@
   form-action 'self';
 ">
 
-<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon.svg?v=4.0.1" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
 <!-- Стили: порядок обязателен -->
-<link rel="stylesheet" href="css/base.css">
-<link rel="stylesheet" href="css/layout.css">
-<link rel="stylesheet" href="css/components.css">
-<link rel="stylesheet" href="css/register.css">
+<link rel="stylesheet" href="css/base.css?v=4.0.1">
+<link rel="stylesheet" href="css/layout.css?v=4.0.1">
+<link rel="stylesheet" href="css/components.css?v=4.0.1">
+<link rel="stylesheet" href="css/register.css?v=4.0.1">
 </head>
-
 <body>
 
 <!-- Фоновые слои: aurora (z0) → canvas-сеть (z1) → зерно (z2) -->
@@ -47,18 +68,14 @@
      ============================================================ -->
 <header id="topbar" class="topbar">
   <div class="topbar-in">
-
     <div class="brand">
       <span class="brand-mark"><span class="i" data-ic="book"></span></span>
       <span class="brand-text"><b>Экзамен</b><i>тренажёр</i></span>
     </div>
-
     <span class="spacer"></span>
-
     <div class="topbar-actions">
       <button id="sound-btn" class="icon-btn" type="button" aria-label="Выключить звук"></button>
     </div>
-
   </div>
 </header>
 
@@ -121,7 +138,6 @@
          КАРТОЧКА ПРОФИЛЯ
          ============================================================ -->
     <section id="reg-card" class="reg-card panel" aria-labelledby="reg-title">
-
       <div class="reg-card-head">
         <h2 id="reg-title" class="reg-title">Регистрация</h2>
         <p id="reg-sub" class="reg-sub">Имя обязательно, остальное — по желанию</p>
@@ -140,7 +156,6 @@
       </div>
 
       <form id="reg-form" novalidate>
-
         <div class="field">
           <div class="field-row">
             <label class="field-label" for="reg-name">Имя</label>
@@ -156,7 +171,7 @@
             <span id="reg-group-n" class="counter">0/20</span>
           </div>
           <input id="reg-group" type="text" maxlength="20" autocomplete="off"
-                 placeholder="например, ИТ-21" aria-describedby="reg-group-n">
+                 placeholder="например, ПИ-3.7" aria-describedby="reg-group-n">
         </div>
 
         <div class="field">
@@ -208,7 +223,6 @@
             <span class="i" data-ic="check"></span><span id="reg-save-label">Создать профиль</span>
           </button>
         </div>
-
       </form>
 
       <div id="reg-danger" class="reg-danger hidden">
@@ -224,7 +238,6 @@
       <p class="reg-note">
         Профиль можно изменить в любой момент — клик по имени в шапке тренажёра. Банк вопросов и история попыток хранятся отдельно и от смены имени не пострадают.
       </p>
-
     </section>
 
   </div>
@@ -259,15 +272,15 @@
      СКРИПТЫ — строгий порядок зависимостей, без import/export.
      Банки и state.js здесь не нужны: страница работает только
      с профилем. register.js подключается последним и запускается сам.
+     Версия ?v= едина с index.html.
      ============================================================ -->
-<script src="js/config.js"></script>
-<script src="js/utils.js"></script>
-<script src="js/icons.js"></script>
-<script src="js/storage.js"></script>
-<script src="js/sound.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/background.js"></script>
-<script src="js/register.js"></script>
-
+<script src="js/config.js?v=4.0.1"></script>
+<script src="js/utils.js?v=4.0.1"></script>
+<script src="js/icons.js?v=4.0.1"></script>
+<script src="js/storage.js?v=4.0.1"></script>
+<script src="js/sound.js?v=4.0.1"></script>
+<script src="js/ui.js?v=4.0.1"></script>
+<script src="js/background.js?v=4.0.1"></script>
+<script src="js/register.js?v=4.0.1"></script>
 </body>
 </html>
